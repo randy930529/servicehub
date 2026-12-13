@@ -35,6 +35,12 @@ export const SendMessageSchema = z.object({
     .trim()
     .min(1, "Message is empty")
     .max(MESSAGE_MAX_LENGTH, "Message is too long"),
+  /**
+   * The sender's own id for this message, so a retry is recognised instead of
+   * stored twice. Optional: a client that does not queue has nothing to
+   * deduplicate.
+   */
+  clientId: z.string().trim().min(8).max(64).optional(),
 });
 
 export type SendMessageInputType = z.infer<typeof SendMessageSchema>;

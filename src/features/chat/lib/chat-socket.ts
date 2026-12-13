@@ -19,10 +19,21 @@ export const TYPING_TIMEOUT_MS = 4000;
 
 export type SendResultType =
   | { ok: true; message: ChatMessage }
-  | { ok: false; error: string };
+  /**
+   * `retryable` separates "the network did not cooperate" from "the server
+   * refused this". The first stays queued; the second never will be accepted,
+   * so retrying it forever would just be a message that never leaves.
+   */
+  | { ok: false; error: string; retryable: boolean };
 
 export type ChatHandlersType = {
   onMessage(message: ChatMessage): void;
+  /**
+   * The room is joined and the socket is usable — on first connect and on
+   * every reconnect after it. This is the moment to flush whatever was
+   * written while there was no connection.
+   */
+  onReady(): void;
   onTyping(event: { userId: string; isTyping: boolean }): void;
   /** The other side read up to `at` (ISO 8601). */
   onRead(event: { userId: string; at: string }): void;
@@ -30,7 +41,9 @@ export type ChatHandlersType = {
 };
 
 export type ChatConnectionType = {
-  send(body: string): Promise<SendResultType>;
+  send(body: string, clientId: string): Promise<SendResultType>;
+  /** Whether the socket is usable right now, for deciding to queue. */
+  isConnected(): boolean;
   setTyping(isTyping: boolean): void;
   markRead(): void;
   close(): void;
@@ -70,9 +83,21 @@ export function connectToConversation({
     // only adds a round trip we then abandon.
     transports: ["websocket"],
     auth: (cb) => cb({ token: getToken() }),
-    // The screen is short-lived; a connection that cannot be made should
-    // surface as "offline" rather than retry invisibly forever.
-    reconnectionAttempts: 5,
+    /**
+     * Never stop trying.
+     *
+     * This used to give up after five attempts, which is wrong for a phone:
+     * the common case is not "the server is down", it is a lift, a tunnel or
+     * a screen lock, and a socket that quit two minutes in leaves the chat
+     * silently dead with no way back short of leaving the screen. The queue
+     * below is what makes retrying forever safe — nothing is sent twice.
+     */
+    reconnectionAttempts: Infinity,
+    // Exponential backoff between the two, with jitter so a server coming
+    // back up does not get every phone at once.
+    reconnectionDelay: 1000,
+    reconnectionDelayMax: 15000,
+    randomizationFactor: 0.5,
   });
 
   handlers.onStatus("connecting");
@@ -86,6 +111,7 @@ export function connectToConversation({
           handlers.onStatus("online");
           // Opening the conversation is reading it.
           socket.emit("message:read", { conversationId });
+          handlers.onReady();
           return;
         }
         // Authenticated but not allowed in, or the thread is gone.
@@ -123,10 +149,16 @@ export function connectToConversation({
      * The ack is the server saying it **persisted** the message, not that it
      * received the packet.
      */
-    send(body) {
+    isConnected: () => socket.connected,
+
+    send(body, clientId) {
       return new Promise<SendResultType>((resolve) => {
         if (!socket.connected) {
-          resolve({ ok: false, error: "Sin conexión. Inténtalo de nuevo." });
+          resolve({
+            ok: false,
+            error: "Sin conexión.",
+            retryable: true,
+          });
           return;
         }
 
@@ -134,14 +166,20 @@ export function connectToConversation({
         const timer = setTimeout(() => {
           if (settled) return;
           settled = true;
-          // Unknown rather than failed: the server may have stored it and
-          // lost the ack. The refetch on reconnect is what resolves it.
-          resolve({ ok: false, error: "No pudimos confirmar el envío." });
+          // Unknown, not failed: the server may well have stored it and lost
+          // the ack. Retrying is safe because the client id makes the second
+          // attempt the same message, and the refetch on reconnect is what
+          // settles it either way.
+          resolve({
+            ok: false,
+            error: "No pudimos confirmar el envío.",
+            retryable: true,
+          });
         }, ACK_TIMEOUT_MS);
 
         socket.emit(
           "message:send",
-          { conversationId, body },
+          { conversationId, body, clientId },
           (response: { ok?: boolean; message?: ApiChatMessage; error?: string }) => {
             if (settled) return;
             settled = true;
@@ -152,9 +190,13 @@ export function connectToConversation({
               return;
             }
 
+            // The server answered and said no: a thread that is gone, a body
+            // it will not accept. Another identical attempt gets the same
+            // answer.
             resolve({
               ok: false,
               error: response?.error ?? "No pudimos enviar el mensaje.",
+              retryable: false,
             });
           },
         );

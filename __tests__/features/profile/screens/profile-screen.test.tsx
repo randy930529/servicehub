@@ -4,7 +4,10 @@ import { beforeEach, describe, expect, jest, test } from "@jest/globals";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render } from "@testing-library/react-native";
 
-import type { UserProfile } from "@/features/profile/domain/types";
+import {
+  DEFAULT_WORKING_HOURS,
+  type UserProfile,
+} from "@/features/profile/domain/types";
 import { getProfile } from "@/features/profile/domain/use-cases";
 import { ProfileScreen } from "@/features/profile/screens/profile-screen";
 
@@ -21,6 +24,7 @@ const PROFILE: UserProfile = {
   bio: "",
   phone: "",
   avatarUrl: null,
+  workingHours: DEFAULT_WORKING_HOURS,
 };
 
 function renderWithClient(ui: ReactElement) {

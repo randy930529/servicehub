@@ -1,7 +1,11 @@
 import { describe, expect, test } from "@jest/globals";
 
 import type { ChatMessage } from "@/features/chat/domain/types";
-import { markReadUpTo, upsertMessage } from "@/features/chat/lib/message-cache";
+import {
+  markReadUpTo,
+  settleMessage,
+  upsertMessage,
+} from "@/features/chat/lib/message-cache";
 
 const PEER = "peer_1";
 const ME = "me_1";
@@ -12,6 +16,8 @@ function message(over: Partial<ChatMessage> = {}): ChatMessage {
     conversationId: "c1",
     senderId: ME,
     body: "hola",
+    clientId: null,
+    status: "sent",
     createdAt: "2026-10-31T10:00:00.000Z",
     readByPeer: false,
     ...over,
@@ -47,6 +53,42 @@ describe("upsertMessage", () => {
     upsertMessage(existing, message({ id: "m2" }));
 
     expect(existing).toHaveLength(1);
+  });
+});
+
+describe("settleMessage", () => {
+  test("replaces the pending copy instead of appearing beside it", () => {
+    // The bubble shown on write and the one the server hands back are the
+    // same message; two of them on screen is the bug this prevents.
+    const pending = message({ id: "c-1", clientId: "c-1", status: "pending" });
+    const stored = message({ id: "m_server", clientId: "c-1", status: "sent" });
+
+    const next = settleMessage([pending], stored);
+
+    expect(next).toHaveLength(1);
+    expect(next[0].id).toBe("m_server");
+    expect(next[0].status).toBe("sent");
+  });
+
+  test("leaves another message's pending copy alone", () => {
+    const mine = message({ id: "c-1", clientId: "c-1", status: "pending" });
+    const other = message({ id: "m_x", clientId: "c-2", status: "sent" });
+
+    expect(settleMessage([mine], other)).toHaveLength(2);
+  });
+
+  test("adds a message that carries no client id", () => {
+    // Everything the other side writes arrives this way.
+    const incoming = message({ id: "m_peer", clientId: null, senderId: PEER });
+    expect(settleMessage([], incoming)).toHaveLength(1);
+  });
+
+  test("does not retire a confirmed message that shares the client id", () => {
+    // Only the local copy is provisional; the stored one is what we keep.
+    const stored = message({ id: "m_server", clientId: "c-1", status: "sent" });
+    const again = message({ id: "m_server", clientId: "c-1", status: "sent" });
+
+    expect(settleMessage([stored], again)).toHaveLength(1);
   });
 });
 

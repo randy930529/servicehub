@@ -135,6 +135,7 @@ export function toPublicMessage(
     conversation: unknown;
     sender: unknown;
     body: string;
+    clientId?: string | null;
     createdAt?: Date | string | null;
   },
   peerLastReadAt: Date | null,
@@ -147,6 +148,9 @@ export function toPublicMessage(
     conversationId: String(message.conversation),
     senderId: String(message.sender),
     body: message.body,
+    // Echoed back so the sender can match this against the copy it is already
+    // showing, instead of rendering the same message twice.
+    clientId: message.clientId ?? null,
     createdAt: toIsoString(createdAt),
     // "Seen" is a comparison, not a flag: the peer's single read mark covers
     // every message at or before it.
@@ -346,8 +350,10 @@ export async function sendMessage(input: {
   conversationId: string;
   senderId: string;
   body: string;
+  /** The sender's own id, when it has one. Makes a retry idempotent. */
+  clientId?: string;
 }): Promise<SendMessageResultType> {
-  const { conversationId, senderId, body } = input;
+  const { conversationId, senderId, body, clientId } = input;
 
   const conversation = await findMemberConversation(conversationId, senderId);
 
@@ -355,11 +361,40 @@ export async function sendMessage(input: {
     return { ok: false, status: 404, message: "Conversation not found" };
   }
 
-  const message = await Message.create({
-    conversation: toObjectId(conversationId),
-    sender: toObjectId(senderId),
-    body,
-  });
+  const peerForDuplicate = otherMember(
+    flattenMembers(conversation.members as RawMemberType[]),
+    senderId,
+  );
+
+  let message;
+
+  try {
+    message = await Message.create({
+      conversation: toObjectId(conversationId),
+      sender: toObjectId(senderId),
+      body,
+      ...(clientId ? { clientId } : {}),
+    });
+  } catch (error) {
+    if ((error as { code?: number }).code !== DUPLICATE_KEY) throw error;
+
+    // Already stored: this is a retry whose first ack never arrived. Hand
+    // back the original rather than a second copy — and as a success, because
+    // from the sender's side the message *did* send.
+    const existing = await Message.findOne({
+      conversation: conversationId,
+      clientId,
+    }).lean();
+
+    if (!existing) {
+      return { ok: false, status: 409, message: "Duplicate message" };
+    }
+
+    return {
+      ok: true,
+      message: toPublicMessage(existing, peerForDuplicate?.lastReadAt ?? null),
+    };
+  }
 
   const sentAt = message.createdAt ?? new Date();
 
@@ -380,14 +415,9 @@ export async function sendMessage(input: {
     { arrayFilters: [{ "me.user": toObjectId(senderId) }] },
   );
 
-  const peer = otherMember(
-    flattenMembers(conversation.members as RawMemberType[]),
-    senderId,
-  );
-
   return {
     ok: true,
-    message: toPublicMessage(message, peer?.lastReadAt ?? null),
+    message: toPublicMessage(message, peerForDuplicate?.lastReadAt ?? null),
   };
 }
 

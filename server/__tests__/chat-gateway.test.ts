@@ -34,7 +34,13 @@ const MEMBERS: Record<string, string[]> = { [CONVERSATION]: [ALICE, BOB] };
 
 type FakeStoreType = ChatStoreType & {
   /** Everything that actually reached persistence. */
-  stored: { conversationId: string; senderId: string; body: string }[];
+  stored: {
+    conversationId: string;
+    senderId: string;
+    body: string;
+    clientId?: string;
+    message: PublicMessageType;
+  }[];
   reads: { conversationId: string; userId: string }[];
 };
 
@@ -50,21 +56,32 @@ function makeStore(): FakeStoreType {
       return (MEMBERS[conversationId] ?? []).includes(userId);
     },
 
-    async send({ conversationId, senderId, body }) {
+    async send({ conversationId, senderId, body, clientId }) {
       if (!(MEMBERS[conversationId] ?? []).includes(senderId)) {
         return { ok: false, status: 404, message: "Conversation not found" };
       }
 
-      stored.push({ conversationId, senderId, body });
+      // Idempotent like the real store: the same client id gives back the
+      // message already stored.
+      const seen = clientId
+        ? stored.find((m) => m.clientId === clientId)
+        : undefined;
+
+      if (seen) {
+        return { ok: true, message: seen.message };
+      }
 
       const message: PublicMessageType = {
-        _id: `msg_${stored.length}`,
+        _id: `msg_${stored.length + 1}`,
         conversationId,
         senderId,
         body,
+        clientId: clientId ?? null,
         createdAt: new Date("2026-10-31T10:00:00.000Z").toISOString(),
         readByPeer: false,
       };
+
+      stored.push({ conversationId, senderId, body, clientId, message });
 
       return { ok: true, message };
     },
@@ -245,9 +262,15 @@ describe("chat gateway: messages", () => {
 
     // Persisted, and persisted *before* the broadcast — the ack only comes
     // back after the store call returned.
-    assert.deepEqual(store.stored, [
+    assert.equal(store.stored.length, 1);
+    assert.deepEqual(
+      {
+        conversationId: store.stored[0].conversationId,
+        senderId: store.stored[0].senderId,
+        body: store.stored[0].body,
+      },
       { conversationId: CONVERSATION, senderId: ALICE, body: "¿Sigue disponible?" },
-    ]);
+    );
 
     const event = (await delivered) as { message: PublicMessageType };
     assert.equal(event.message.body, "¿Sigue disponible?");
@@ -299,6 +322,59 @@ describe("chat gateway: messages", () => {
     const result = await emit(carol, "message:send", {
       conversationId: CONVERSATION,
       body: "no debería entrar",
+    });
+
+    assert.equal(result.ok, false);
+    assert.equal(store.stored.length, 0);
+  });
+
+  it("stores a retried message once and acks it twice", async () => {
+    // The ack can be lost while the message is already stored — a tunnel, a
+    // backgrounded app. Without this the client has to choose between losing
+    // the message and sending it twice.
+    const alice = await openSocket({ userId: ALICE });
+    await emit(alice, "conversation:join", { conversationId: CONVERSATION });
+
+    const payload = {
+      conversationId: CONVERSATION,
+      body: "se fue el túnel",
+      clientId: "c-0000000000000001",
+    };
+
+    const first = await emit(alice, "message:send", payload);
+    const second = await emit(alice, "message:send", payload);
+
+    assert.equal(first.ok, true);
+    assert.equal(second.ok, true);
+    // Same message back, so the client keeps showing the one bubble it has.
+    assert.equal(second.message?._id, first.message?._id);
+    assert.equal(store.stored.length, 1);
+  });
+
+  it("treats two different client ids as two messages", async () => {
+    const alice = await openSocket({ userId: ALICE });
+    await emit(alice, "conversation:join", { conversationId: CONVERSATION });
+
+    await emit(alice, "message:send", {
+      conversationId: CONVERSATION,
+      body: "uno",
+      clientId: "c-0000000000000002",
+    });
+    await emit(alice, "message:send", {
+      conversationId: CONVERSATION,
+      body: "dos",
+      clientId: "c-0000000000000003",
+    });
+
+    assert.equal(store.stored.length, 2);
+  });
+
+  it("rejects a client id too short to be unique", async () => {
+    const alice = await openSocket({ userId: ALICE });
+    const result = await emit(alice, "message:send", {
+      conversationId: CONVERSATION,
+      body: "hola",
+      clientId: "x",
     });
 
     assert.equal(result.ok, false);

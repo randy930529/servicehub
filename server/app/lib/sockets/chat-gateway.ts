@@ -28,6 +28,7 @@ export type ChatStoreType = {
     conversationId: string;
     senderId: string;
     body: string;
+    clientId?: string;
   }): Promise<
     | { ok: true; message: PublicMessageType }
     | { ok: false; status: number; message: string }
@@ -180,6 +181,9 @@ export function attachChatGateway(
           conversationId: parsed.data.conversationId,
           senderId: userIdOf(socket),
           body: parsed.data.body,
+          // Carried through untouched: it is the sender's own id, and the
+          // store is what turns it into "store once, ack twice".
+          clientId: parsed.data.clientId,
         });
 
         if (!result.ok) {

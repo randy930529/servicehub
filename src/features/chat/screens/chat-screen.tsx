@@ -84,8 +84,29 @@ function MessageBubble({
             {formatChatTime(message.createdAt, now)}
           </ThemedText>
 
-          {/* Only on my own messages: "seen" is about the other person. */}
-          {isMine && message.readByPeer ? (
+          {/*
+            Three states, one line, in the order they happen: on its way, on
+            the server but unseen, seen. A message that is still queued must
+            never look delivered — that is the whole point of showing this.
+          */}
+          {message.status === "pending" ? (
+            <ThemedText
+              type="small"
+              style={isMine ? styles.bubbleMetaMine : undefined}
+              themeColor={isMine ? undefined : "textSecondary"}
+              testID={`message-pending-${message.id}`}
+            >
+              · Enviando…
+            </ThemedText>
+          ) : message.status === "failed" ? (
+            <ThemedText
+              type="small"
+              style={styles.bubbleMetaFailed}
+              testID={`message-failed-${message.id}`}
+            >
+              · Sin enviar
+            </ThemedText>
+          ) : isMine && message.readByPeer ? (
             <ThemedText
               type="small"
               style={styles.bubbleMetaMine}
@@ -135,21 +156,29 @@ export function ChatScreen({ peerId, peerName, token }: ChatScreenProps) {
 
   const messages = useMessagesQuery(conversationId);
 
-  const { status, isPeerTyping, send, setTyping } = useChatConnection({
-    conversationId,
-    peerId,
-    token,
-  });
+  const { status, isPeerTyping, queuedCount, send, setTyping } =
+    useChatConnection({
+      conversationId,
+      peerId,
+      token,
+      messages: messages.data,
+    });
 
-  // One failure state for both steps: from the outside, "could not open the
-  // conversation" and "could not load its messages" are the same problem.
-  const isError = conversation.isError || messages.isError;
+  const data = messages.data;
+
+  /**
+   * One failure state for both steps — except when the device already has
+   * the thread. Offline, the history request fails while the cached copy is
+   * sitting right there, and showing "no pudimos cargar los mensajes" on top
+   * of a readable conversation would be a lie with the evidence next to it.
+   */
+  const isError =
+    (conversation.isError || messages.isError) && !data?.length;
   // `isError` first: a disabled query reports `isPending`, so if opening the
   // conversation fails the messages query stays pending forever and the
   // screen would sit on a spinner instead of showing what went wrong.
   const isPending = !isError && (conversation.isPending || messages.isPending);
   const error = conversation.error ?? messages.error;
-  const data = messages.data;
   const refetch = () =>
     conversation.isError ? conversation.refetch() : messages.refetch();
 
@@ -187,17 +216,20 @@ export function ChatScreen({ peerId, peerName, token }: ChatScreenProps) {
 
     setIsSending(true);
     setSendError(null);
-    // Cleared up front: keeping the text while it sends invites a double tap,
-    // and the message is restored below if it did not go through.
+    // Cleared for good. The message is queued and on screen before the socket
+    // is even touched, so putting the text back would leave the same words in
+    // two places and invite sending them twice.
     setDraft("");
     setTyping(false);
 
     const result = await send(body);
     setIsSending(false);
 
-    if (!result.ok) {
+    // A retryable failure is not worth a red line: the bubble already says
+    // "enviando" and the queue will take care of it. Only a refusal — a
+    // thread that is gone, a body the server will not take — needs saying.
+    if (!result.ok && !result.retryable) {
       setSendError(result.error);
-      setDraft(body);
     }
   }
 
@@ -218,6 +250,14 @@ export function ChatScreen({ peerId, peerName, token }: ChatScreenProps) {
               testID="chat-status"
             >
               {isPeerTyping ? "Escribiendo…" : STATUS_LABELS[status]}
+              {/*
+                Said out loud rather than left to the bubbles: offline, the
+                question is not "did that one send" but "how much of this is
+                still on my phone".
+              */}
+              {queuedCount > 0
+                ? ` · ${queuedCount} en cola`
+                : ""}
             </ThemedText>
           </View>
 
@@ -357,6 +397,9 @@ const styles = StyleSheet.create({
   },
   bubbleMetaMine: {
     color: "#dbeafe",
+  },
+  bubbleMetaFailed: {
+    color: "#fecaca",
   },
   empty: {
     alignItems: "center",

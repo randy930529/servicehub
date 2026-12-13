@@ -62,6 +62,8 @@ function apiMessage(over: Record<string, unknown> = {}) {
     conversationId: CONVERSATION_ID,
     senderId: PEER_ID,
     body: "¿Sigue disponible?",
+    clientId: null,
+    status: "sent" as const,
     createdAt: "2026-10-31T10:00:00.000Z",
     readByPeer: false,
     ...over,
@@ -235,6 +237,8 @@ describe("ChatScreen: sending", () => {
         conversationId: CONVERSATION_ID,
         senderId: "me",
         body: "Sí, mañana a las 10",
+        clientId: null,
+        status: "sent",
         createdAt: "2026-10-31T10:01:00.000Z",
         readByPeer: false,
       },
@@ -255,11 +259,16 @@ describe("ChatScreen: sending", () => {
     expect(fakeSocketState.sent).toEqual(["Sí, mañana a las 10"]);
   });
 
-  test("gives the text back when the send failed", async () => {
-    // Losing what someone typed is the worst thing a chat can do with a
-    // dropped connection.
+  test("keeps the message on screen when the server refuses it", async () => {
+    // Losing what someone typed is the worst thing a chat can do. The draft
+    // is not restored — the message is already a bubble — but it has to say
+    // it did not go.
     mockChatBackend();
-    fakeSocketState.sendResult = { ok: false, error: "Sin conexión." };
+    fakeSocketState.sendResult = {
+      ok: false,
+      error: "Conversation not found",
+      retryable: false,
+    };
 
     const { findByText, getByTestId, findByTestId } = await renderChat();
     await findByText("¿Sigue disponible?");
@@ -268,7 +277,40 @@ describe("ChatScreen: sending", () => {
     await fireEvent.press(getByTestId("chat-send-button"));
 
     expect(await findByTestId("chat-send-error")).toBeTruthy();
-    expect(getByTestId("chat-input").props.value).toBe("¿Hola?");
+    expect(await findByText("¿Hola?")).toBeTruthy();
+  });
+
+  test("queues the message instead of losing it when there is no signal", async () => {
+    // The whole point of the outbox: offline, writing a message is not an
+    // error, it is a message waiting.
+    mockChatBackend();
+    fakeSocketState.connected = false;
+
+    const { findByText, getByTestId, queryByTestId } = await renderChat();
+    await findByText("¿Sigue disponible?");
+
+    await fireEvent.changeText(getByTestId("chat-input"), "esto va en cola");
+    await fireEvent.press(getByTestId("chat-send-button"));
+
+    // On screen, marked as on its way, and not an error.
+    expect(await findByText("esto va en cola")).toBeTruthy();
+    expect(queryByTestId("chat-send-error")).toBeNull();
+    await waitFor(() =>
+      expect(getByTestId("chat-status")).toBeTruthy(),
+    );
+  });
+
+  test("never hands an unconnected socket the message", async () => {
+    mockChatBackend();
+    fakeSocketState.connected = false;
+
+    const { findByText, getByTestId } = await renderChat();
+    await findByText("¿Sigue disponible?");
+
+    await fireEvent.changeText(getByTestId("chat-input"), "sin señal");
+    await fireEvent.press(getByTestId("chat-send-button"));
+
+    expect(fakeSocketState.sent).toEqual([]);
   });
 
   test("trims the draft, so spaces alone are not a message", async () => {
@@ -341,6 +383,8 @@ function apiMessageAsDomain(over: Record<string, unknown> = {}) {
     conversationId: CONVERSATION_ID,
     senderId: PEER_ID,
     body: "¿Sigue disponible?",
+    clientId: null,
+    status: "sent" as const,
     createdAt: "2026-10-31T10:00:00.000Z",
     readByPeer: false,
     ...over,

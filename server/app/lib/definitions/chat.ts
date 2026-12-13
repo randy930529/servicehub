@@ -4,6 +4,8 @@ export type PublicMessageType = {
   conversationId: string;
   senderId: string;
   body: string;
+  /** The sender's own id, echoed back so a queued copy can be matched. */
+  clientId: string | null;
   createdAt: string | null;
   /**
    * Whether the **other** person has seen it. Derived from their read mark on
