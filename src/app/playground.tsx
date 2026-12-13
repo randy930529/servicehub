@@ -4,11 +4,21 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
+import { Spinner } from "@/shared/components/ui/spinner";
 import { TextInput } from "@/shared/components/ui/text-input";
+import { ThemeSwitch } from "@/shared/components/ui/theme-switch";
 import { ThemedText } from "@/shared/components/themed-text";
 import { ThemedView } from "@/shared/components/themed-view";
-import { BottomTabInset, Spacing } from "@/shared/constants/theme";
+import {
+  BottomTabInset,
+  Radius,
+  Spacing,
+  Typography,
+  type ThemeColor,
+} from "@/shared/constants/theme";
+import { useResolvedColorScheme } from "@/shared/hooks/use-resolved-color-scheme";
 import { useTheme } from "@/shared/hooks/use-theme";
+import { AA_TEXT, contrastRatio, formatRatio } from "@/shared/lib/contrast";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   const theme = useTheme();
@@ -22,10 +32,66 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+/**
+ * A colour, its token name, and what it actually measures against the surface
+ * it is meant to be read on.
+ *
+ * Printing the ratio here is the point: a gallery that only shows swatches
+ * invites picking by eye, which is how the palette drifted below AA in the
+ * first place.
+ */
+function Swatch({
+  token,
+  against,
+  role,
+}: {
+  token: ThemeColor;
+  /** The surface this colour is read on, when it is a text colour. */
+  against?: ThemeColor;
+  role: "text" | "fill";
+}) {
+  const theme = useTheme();
+  const value = theme[token];
+  const surface = against ? theme[against] : undefined;
+  const ratio = surface ? contrastRatio(value, surface) : null;
+
+  return (
+    <View style={styles.swatchRow}>
+      <View
+        style={[
+          styles.swatch,
+          {
+            backgroundColor: role === "fill" ? value : theme.backgroundElement,
+            borderColor: theme.border,
+          },
+        ]}
+      >
+        {role === "text" ? (
+          <ThemedText type="smallBold" style={{ color: value }}>
+            Aa
+          </ThemedText>
+        ) : null}
+      </View>
+
+      <View style={styles.swatchText}>
+        <ThemedText type="smallBold">{token}</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {value}
+          {ratio !== null
+            ? `  ·  ${formatRatio(value, surface as string)} ${ratio >= AA_TEXT ? "AA" : "decorativo"}`
+            : ""}
+        </ThemedText>
+      </View>
+    </View>
+  );
+}
+
 export default function PlaygroundScreen() {
   const insets = useSafeAreaInsets();
   const [inputValue, setInputValue] = useState("");
   const [passwordValue, setPasswordValue] = useState("");
+  const theme = useTheme();
+  const scheme = useResolvedColorScheme();
 
   return (
     <ThemedView style={styles.flex}>
@@ -36,8 +102,86 @@ export default function PlaygroundScreen() {
         ]}
       >
         <ThemedText type="subtitle" style={styles.pageTitle}>
-          Componentes
+          Design system
         </ThemedText>
+
+        <Section title={`TEMA — ACTIVO: ${scheme.toUpperCase()}`}>
+          <ThemeSwitch />
+          <ThemedText type="small" themeColor="textSecondary">
+            Todo lo de abajo se repinta al cambiarlo. Si algo no lo hace, es que
+            tiene un color escrito a mano.
+          </ThemedText>
+        </Section>
+
+        <Section title="COLOR — TEXTO SOBRE LA PÁGINA">
+          <Swatch token="text" against="background" role="text" />
+          <Swatch token="textSecondary" against="background" role="text" />
+          <Swatch token="brandText" against="background" role="text" />
+          <Swatch token="dangerText" against="background" role="text" />
+          <Swatch token="warningText" against="background" role="text" />
+          <Swatch token="successText" against="background" role="text" />
+        </Section>
+
+        <Section title="COLOR — RELLENOS Y SU TEXTO">
+          <Swatch token="brand" role="fill" />
+          <Swatch token="brandPressed" role="fill" />
+          <Swatch token="danger" role="fill" />
+          <Swatch token="dangerPressed" role="fill" />
+          <Swatch token="brandAccent" role="fill" />
+          <ThemedText type="small" themeColor="textSecondary">
+            `brandAccent` es el azul de identidad y el único que no llega a AA
+            para texto: solo decoración, nunca con palabras encima.
+          </ThemedText>
+        </Section>
+
+        <Section title="TIPOGRAFÍA">
+          {(Object.keys(Typography) as (keyof typeof Typography)[]).map((name) => (
+            <ThemedText key={name} style={Typography[name]}>
+              {name} · {Typography[name].fontSize}/{Typography[name].lineHeight}
+            </ThemedText>
+          ))}
+        </Section>
+
+        <Section title="ESPACIADO">
+          {(Object.keys(Spacing) as (keyof typeof Spacing)[]).map((name) => (
+            <View key={name} style={styles.scaleRow}>
+              <View
+                style={{
+                  backgroundColor: theme.brandAccent,
+                  height: Spacing.two,
+                  width: Spacing[name],
+                }}
+              />
+              <ThemedText type="small" themeColor="textSecondary">
+                {name} · {Spacing[name]}
+              </ThemedText>
+            </View>
+          ))}
+        </Section>
+
+        <Section title="RADIOS">
+          <View style={styles.row}>
+            {(Object.keys(Radius) as (keyof typeof Radius)[]).map((name) => (
+              <View key={name} style={styles.scaleRow}>
+                <View
+                  style={{
+                    backgroundColor: theme.backgroundSelected,
+                    borderRadius: Radius[name],
+                    height: 40,
+                    width: 40,
+                  }}
+                />
+                <ThemedText type="small" themeColor="textSecondary">
+                  {name}
+                </ThemedText>
+              </View>
+            ))}
+          </View>
+        </Section>
+
+        <Section title="SPINNER">
+          <Spinner />
+        </Section>
 
         {/* BUTTON — VARIANTES */}
         <Section title="BUTTON — VARIANTES">
@@ -134,6 +278,33 @@ const styles = StyleSheet.create({
   },
   pageTitle: {
     marginBottom: Spacing.two,
+  },
+  swatchRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: Spacing.three,
+  },
+  swatch: {
+    alignItems: "center",
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    height: 44,
+    justifyContent: "center",
+    width: 44,
+  },
+  swatchText: {
+    flex: 1,
+    gap: 2,
+  },
+  scaleRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: Spacing.two,
+  },
+  row: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: Spacing.three,
   },
   section: {
     gap: Spacing.two,

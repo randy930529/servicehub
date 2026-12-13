@@ -4,9 +4,6 @@ import { ThemedText } from "@/shared/components/themed-text";
 import { Spacing } from "@/shared/constants/theme";
 import { useTheme } from "@/shared/hooks/use-theme";
 
-/** Shared brand accent — the one hex the theme lets components hardcode. */
-const ACCENT = "#3c87f7";
-
 type FilterChipProps = {
   label: string;
   selected: boolean;
@@ -32,14 +29,13 @@ export function FilterChip({
       style={[
         styles.chip,
         {
-          backgroundColor: selected ? ACCENT : theme.backgroundElement,
+          backgroundColor: selected ? theme.brand : theme.backgroundElement,
         },
       ]}
     >
       <ThemedText
         type="small"
-        style={selected ? styles.selectedLabel : undefined}
-        themeColor={selected ? undefined : "textSecondary"}
+        themeColor={selected ? "onBrand" : "textSecondary"}
       >
         {label}
       </ThemedText>
@@ -52,8 +48,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
     borderRadius: 999,
-  },
-  selectedLabel: {
-    color: "#ffffff",
   },
 });

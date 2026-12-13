@@ -113,7 +113,7 @@ export function LoginScreen() {
           {errors.root?.message ? (
             <ThemedText
               type="small"
-              style={styles.serverError}
+              themeColor="dangerText"
               testID="login-server-error"
             >
               {errors.root.message}
@@ -181,10 +181,6 @@ const styles = StyleSheet.create({
   },
   centered: {
     alignSelf: "center",
-  },
-  serverError: {
-    // Same error red as the UI kit's TextInput.
-    color: "#ef4444",
   },
   footer: {
     gap: Spacing.two,

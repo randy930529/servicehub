@@ -1,7 +1,7 @@
 import { ActivityIndicator, Pressable, StyleSheet, type PressableProps } from "react-native";
 
 import { ThemedText } from "@/shared/components/themed-text";
-import { Spacing } from "@/shared/constants/theme";
+import { Radius, Spacing } from "@/shared/constants/theme";
 import { useTheme } from "@/shared/hooks/use-theme";
 
 export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "destructive";
@@ -14,11 +14,6 @@ export type ButtonProps = PressableProps & {
   loading?: boolean;
   fullWidth?: boolean;
 };
-
-const BRAND = "#3c87f7";
-const BRAND_PRESSED = "#2563eb";
-const DESTRUCTIVE = "#ef4444";
-const DESTRUCTIVE_PRESSED = "#dc2626";
 
 export function Button({
   label,
@@ -36,6 +31,14 @@ export function Button({
   return (
     <Pressable
       disabled={isDisabled}
+      accessibilityRole="button"
+      // The label is the accessible name unless the caller overrides it; a
+      // button whose name a screen reader has to guess from its children is
+      // a button nobody can find.
+      accessibilityLabel={rest.accessibilityLabel ?? label}
+      // `busy` is why this is not just `disabled`: a loading button is not
+      // broken, it is working, and those sound different.
+      accessibilityState={{ disabled: Boolean(isDisabled), busy: loading }}
       style={({ pressed }) => [
         styles.base,
         sizeStyles[size],
@@ -49,7 +52,13 @@ export function Button({
       {loading ? (
         <ActivityIndicator
           size="small"
-          color={variant === "primary" || variant === "destructive" ? "#fff" : BRAND}
+          color={
+            variant === "primary"
+              ? theme.onBrand
+              : variant === "destructive"
+                ? theme.onDanger
+                : theme.brandText
+          }
         />
       ) : (
         <ThemedText
@@ -69,7 +78,7 @@ function variantStyle(
 ) {
   switch (variant) {
     case "primary":
-      return { backgroundColor: pressed ? BRAND_PRESSED : BRAND };
+      return { backgroundColor: pressed ? theme.brandPressed : theme.brand };
     case "secondary":
       return {
         backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement,
@@ -78,7 +87,7 @@ function variantStyle(
       return {
         backgroundColor: pressed ? theme.backgroundElement : "transparent",
         borderWidth: 1.5,
-        borderColor: theme.backgroundSelected,
+        borderColor: theme.border,
       };
     case "ghost":
       return {
@@ -86,17 +95,18 @@ function variantStyle(
       };
     case "destructive":
       return {
-        backgroundColor: pressed ? DESTRUCTIVE_PRESSED : DESTRUCTIVE,
+        backgroundColor: pressed ? theme.dangerPressed : theme.danger,
       };
   }
 }
 
 function labelColor(variant: ButtonVariant, theme: ReturnType<typeof useTheme>) {
-  if (variant === "primary" || variant === "destructive") {
-    return { color: "#ffffff" };
-  }
+  if (variant === "primary") return { color: theme.onBrand };
+  if (variant === "destructive") return { color: theme.onDanger };
+  // `brandText`, not `brand`: on the page these are words, and the readable
+  // shade of the brand is not the same as the one you fill a button with.
   if (variant === "ghost" || variant === "outline") {
-    return { color: BRAND };
+    return { color: theme.brandText };
   }
   return { color: theme.text };
 }
@@ -106,7 +116,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 12,
+    borderRadius: Radius.md,
   },
   fullWidth: {
     alignSelf: "stretch",
@@ -120,7 +130,11 @@ const styles = StyleSheet.create({
 });
 
 const sizeStyles = StyleSheet.create({
-  sm: { paddingHorizontal: Spacing.two, paddingVertical: Spacing.one, borderRadius: 8 },
+  sm: {
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.one,
+    borderRadius: Radius.sm,
+  },
   md: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2 },
   lg: { paddingHorizontal: Spacing.four, paddingVertical: Spacing.three - 2 },
 });

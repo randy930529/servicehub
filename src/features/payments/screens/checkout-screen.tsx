@@ -162,7 +162,7 @@ export function CheckoutScreen({
         ) : null}
 
         {phase === "error" ? (
-          <ThemedText type="small" style={styles.error} testID="checkout-error">
+          <ThemedText type="small" themeColor="dangerText" testID="checkout-error">
             {sheetError ?? errorHint(startCheckout.error)}
           </ThemedText>
         ) : null}
@@ -221,9 +221,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     flexDirection: "row",
     gap: Spacing.two,
-  },
-  error: {
-    color: "#d93025",
   },
   actions: {
     alignSelf: "center",

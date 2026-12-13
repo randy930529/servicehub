@@ -167,7 +167,7 @@ export function EditProfileScreen() {
           {avatarNotice ? (
             <ThemedText
               type="small"
-              style={styles.errorText}
+              themeColor="dangerText"
               testID="avatar-notice"
             >
               {avatarNotice}
@@ -234,7 +234,7 @@ export function EditProfileScreen() {
           {errors.root?.message ? (
             <ThemedText
               type="small"
-              style={styles.errorText}
+              themeColor="dangerText"
               testID="profile-server-error"
             >
               {errors.root.message}
@@ -301,9 +301,5 @@ const styles = StyleSheet.create({
   multiline: {
     minHeight: 96,
     textAlignVertical: "top",
-  },
-  errorText: {
-    // Same error red as the UI kit's TextInput.
-    color: "#ef4444",
   },
 });

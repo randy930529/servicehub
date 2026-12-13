@@ -9,7 +9,7 @@ import {
 import { SymbolView } from "expo-symbols";
 
 import { ThemedText } from "@/shared/components/themed-text";
-import { Spacing } from "@/shared/constants/theme";
+import { Radius, Spacing, Typography } from "@/shared/constants/theme";
 import { useTheme } from "@/shared/hooks/use-theme";
 
 export type TextInputProps = RNTextInputProps & {
@@ -23,11 +23,14 @@ export function TextInput({ label, error, helper, style, secureTextEntry, ...res
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(secureTextEntry ?? false);
 
+  // Three states, three tokens. The first two carry meaning — this field is
+  // wrong, this field has focus — so they are the ones the contrast test
+  // holds to 3:1 against the page.
   const borderColor = error
-    ? "#ef4444"
+    ? theme.danger
     : focused
-    ? "#3c87f7"
-    : theme.backgroundSelected;
+      ? theme.brand
+      : theme.border;
 
   return (
     <View style={styles.wrapper}>
@@ -50,10 +53,24 @@ export function TextInput({ label, error, helper, style, secureTextEntry, ...res
           secureTextEntry={hidden}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
+          // The visible label is the field's name for a screen reader too:
+          // without this the only thing announced is whatever was typed.
+          accessibilityLabel={rest.accessibilityLabel ?? label}
+          // The error wins over the helper, because a field that is wrong has
+          // exactly one thing worth saying.
+          accessibilityHint={rest.accessibilityHint ?? error ?? helper}
           {...rest}
         />
         {secureTextEntry && (
-          <Pressable onPress={() => setHidden((v) => !v)} style={styles.eyeBtn}>
+          <Pressable
+            onPress={() => setHidden((v) => !v)}
+            style={styles.eyeBtn}
+            accessibilityRole="button"
+            // An unlabelled icon button is announced as "button" and nothing
+            // else, which is the most common accessibility bug in any app.
+            accessibilityLabel={hidden ? "Mostrar contraseña" : "Ocultar contraseña"}
+            accessibilityState={{ expanded: !hidden }}
+          >
             <SymbolView
               name={hidden ? "eye" : "eye.slash"}
               size={18}
@@ -66,7 +83,13 @@ export function TextInput({ label, error, helper, style, secureTextEntry, ...res
       {(error || helper) && (
         <ThemedText
           type="small"
-          style={[styles.hint, error ? styles.errorText : { color: theme.textSecondary }]}
+          style={[
+            styles.hint,
+            { color: error ? theme.dangerText : theme.textSecondary },
+          ]}
+          // Announced as an alert so the error reaches someone who is not
+          // looking at the field when it appears.
+          accessibilityLiveRegion={error ? "polite" : "none"}
         >
           {error ?? helper}
         </ThemedText>
@@ -86,7 +109,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1.5,
-    borderRadius: 12,
+    borderRadius: Radius.md,
     paddingHorizontal: Spacing.three,
   },
   focused: {
@@ -94,7 +117,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    fontSize: 16,
+    fontSize: Typography.body.fontSize,
     paddingVertical: Spacing.two + 2,
   },
   eyeBtn: {
@@ -103,8 +126,5 @@ const styles = StyleSheet.create({
   },
   hint: {
     marginTop: 2,
-  },
-  errorText: {
-    color: "#ef4444",
   },
 });

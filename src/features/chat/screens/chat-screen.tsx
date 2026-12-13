@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -13,7 +12,7 @@ import { ThemedText } from "@/shared/components/themed-text";
 import { ThemedView } from "@/shared/components/themed-view";
 import { Button } from "@/shared/components/ui/button";
 import { TextInput } from "@/shared/components/ui/text-input";
-import { MaxContentWidth, Spacing } from "@/shared/constants/theme";
+import { MaxContentWidth, Radius, Spacing } from "@/shared/constants/theme";
 import { useTheme } from "@/shared/hooks/use-theme";
 import { ApiError } from "@/shared/lib/api-error";
 
@@ -22,6 +21,7 @@ import { useChatConnection } from "../hooks/use-chat-connection";
 import { formatChatTime } from "../lib/format-chat-time";
 import { useConversationQuery } from "../queries/use-conversation-query";
 import { useMessagesQuery } from "../queries/use-messages-query";
+import { Spinner } from "@/shared/components/ui/spinner";
 
 /** How long after the last keystroke the other side stops seeing "escribiendo…". */
 const TYPING_IDLE_MS = 2000;
@@ -63,23 +63,24 @@ function MessageBubble({
       <View
         style={[
           styles.bubble,
-          isMine
-            ? styles.bubbleMine
-            : { backgroundColor: theme.backgroundElement },
+          {
+            // `brandPressed` rather than `brand` for my own bubble: the
+            // timestamp inside it is secondary text, and only the deeper blue
+            // leaves room for a muted foreground that still clears AA.
+            backgroundColor: isMine
+              ? theme.brandPressed
+              : theme.backgroundElement,
+          },
         ]}
       >
-        <ThemedText
-          style={isMine ? styles.bubbleTextMine : undefined}
-          themeColor={isMine ? undefined : "text"}
-        >
+        <ThemedText themeColor={isMine ? "onBrand" : "text"}>
           {message.body}
         </ThemedText>
 
         <View style={styles.bubbleMeta}>
           <ThemedText
             type="small"
-            themeColor={isMine ? undefined : "textSecondary"}
-            style={isMine ? styles.bubbleMetaMine : undefined}
+            themeColor={isMine ? "onBrandMuted" : "textSecondary"}
           >
             {formatChatTime(message.createdAt, now)}
           </ThemedText>
@@ -92,8 +93,7 @@ function MessageBubble({
           {message.status === "pending" ? (
             <ThemedText
               type="small"
-              style={isMine ? styles.bubbleMetaMine : undefined}
-              themeColor={isMine ? undefined : "textSecondary"}
+              themeColor={isMine ? "onBrandMuted" : "textSecondary"}
               testID={`message-pending-${message.id}`}
             >
               · Enviando…
@@ -101,7 +101,7 @@ function MessageBubble({
           ) : message.status === "failed" ? (
             <ThemedText
               type="small"
-              style={styles.bubbleMetaFailed}
+              themeColor={isMine ? "onBrandMuted" : "dangerText"}
               testID={`message-failed-${message.id}`}
             >
               · Sin enviar
@@ -109,7 +109,7 @@ function MessageBubble({
           ) : isMine && message.readByPeer ? (
             <ThemedText
               type="small"
-              style={styles.bubbleMetaMine}
+              themeColor="onBrandMuted"
               testID={`message-read-${message.id}`}
             >
               · Visto
@@ -263,7 +263,7 @@ export function ChatScreen({ peerId, peerName, token }: ChatScreenProps) {
 
           {isPending ? (
             <View style={styles.centered} testID="chat-loading">
-              <ActivityIndicator size="large" color="#3c87f7" />
+              <Spinner />
             </View>
           ) : isError ? (
             <View style={styles.centered} testID="chat-error">
@@ -315,7 +315,7 @@ export function ChatScreen({ peerId, peerName, token }: ChatScreenProps) {
           )}
 
           {sendError ? (
-            <ThemedText type="small" style={styles.error} testID="chat-send-error">
+            <ThemedText type="small" themeColor="dangerText" testID="chat-send-error">
               {sendError}
             </ThemedText>
           ) : null}
@@ -377,29 +377,20 @@ const styles = StyleSheet.create({
   bubbleRowMine: {
     justifyContent: "flex-end",
   },
+  sendError: {
+    paddingHorizontal: Spacing.four,
+  },
   bubble: {
-    borderRadius: 16,
+    borderRadius: Radius.lg,
     maxWidth: "80%",
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
-  },
-  bubbleMine: {
-    backgroundColor: "#3c87f7",
-  },
-  bubbleTextMine: {
-    color: "#ffffff",
   },
   bubbleMeta: {
     alignItems: "center",
     flexDirection: "row",
     gap: 4,
     justifyContent: "flex-end",
-  },
-  bubbleMetaMine: {
-    color: "#dbeafe",
-  },
-  bubbleMetaFailed: {
-    color: "#fecaca",
   },
   empty: {
     alignItems: "center",
@@ -416,10 +407,6 @@ const styles = StyleSheet.create({
   centeredText: {
     marginBottom: Spacing.two,
     textAlign: "center",
-  },
-  error: {
-    color: "#d93025",
-    paddingHorizontal: Spacing.four,
   },
   composer: {
     alignItems: "flex-end",

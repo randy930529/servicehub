@@ -66,7 +66,7 @@ export function MyServicesScreen() {
         </View>
 
         {notice ? (
-          <ThemedText type="small" style={styles.errorText} testID="my-services-notice">
+          <ThemedText type="small" themeColor="dangerText" testID="my-services-notice">
             {notice}
           </ThemedText>
         ) : null}
@@ -176,10 +176,6 @@ const styles = StyleSheet.create({
   },
   centeredText: {
     textAlign: "center",
-  },
-  errorText: {
-    // Same error red as the UI kit's TextInput.
-    color: "#ef4444",
   },
   listContent: {
     gap: Spacing.three,

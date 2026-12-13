@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ThemedText } from "@/shared/components/themed-text";
 import { ThemedView } from "@/shared/components/themed-view";
 import { Button } from "@/shared/components/ui/button";
+import { ThemeSwitch } from "@/shared/components/ui/theme-switch";
 import { BottomTabInset, Spacing } from "@/shared/constants/theme";
 import { ApiError } from "@/shared/lib/api-error";
 
@@ -95,6 +96,11 @@ export function ProfileScreen({ onLogout }: ProfileScreenProps) {
         <ThemedText themeColor={profile.phone ? "text" : "textSecondary"}>
           {profile.phone || "Sin teléfono"}
         </ThemedText>
+      </ThemedView>
+
+      <ThemedView style={styles.section}>
+        <ThemedText type="smallBold">Apariencia</ThemedText>
+        <ThemeSwitch />
       </ThemedView>
 
       <Button

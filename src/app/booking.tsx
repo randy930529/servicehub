@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from "expo-router";
-import { ActivityIndicator, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
 
 import { BookingScreen } from "@/features/reservations";
 import { ServiceReviews } from "@/features/reviews";
@@ -7,6 +7,7 @@ import { useServiceQuery } from "@/features/services";
 import { ThemedText } from "@/shared/components/themed-text";
 import { ThemedView } from "@/shared/components/themed-view";
 import { Spacing } from "@/shared/constants/theme";
+import { Spinner } from "@/shared/components/ui/spinner";
 
 /**
  * Bridges the services feature to the reservations one.
@@ -23,7 +24,7 @@ export default function BookingRoute() {
   if (isPending) {
     return (
       <ThemedView style={styles.centered} testID="booking-loading">
-        <ActivityIndicator size="large" color="#3c87f7" />
+        <Spinner />
       </ThemedView>
     );
   }

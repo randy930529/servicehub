@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { ThemedText } from "@/shared/components/themed-text";
 import { ThemedView } from "@/shared/components/themed-view";
@@ -11,6 +11,7 @@ import { useTheme } from "@/shared/hooks/use-theme";
 import { DEFAULT_WORKING_HOURS, type WorkingHours } from "../domain/types";
 import { useProfileQuery } from "../queries/use-profile-query";
 import { useUpdateProfileMutation } from "../queries/use-profile-mutations";
+import { Spinner } from "@/shared/components/ui/spinner";
 
 /** 0 = Sunday, matching the API. */
 const WEEKDAYS = [
@@ -47,7 +48,7 @@ function Chip({
       onPress={onPress}
       style={[
         styles.chip,
-        { backgroundColor: active ? "#3c87f7" : theme.backgroundElement },
+        { backgroundColor: active ? theme.brand : theme.backgroundElement },
       ]}
     >
       <ThemedText type="small" themeColor={active ? "background" : "text"}>
@@ -81,7 +82,7 @@ export function WorkingHoursScreen() {
   if (isPending || !hours) {
     return (
       <ThemedView style={styles.centered} testID="working-hours-loading">
-        <ActivityIndicator size="large" color="#3c87f7" />
+        <Spinner />
       </ThemedView>
     );
   }
@@ -163,7 +164,7 @@ export function WorkingHoursScreen() {
         </ScrollView>
 
         {invalid ? (
-          <ThemedText type="small" style={styles.error} testID="working-hours-invalid">
+          <ThemedText type="small" themeColor="dangerText" testID="working-hours-invalid">
             {hours.weekdays.length === 0
               ? "Elige al menos un día."
               : "La hora de cierre debe ser posterior a la de apertura."}
@@ -171,7 +172,7 @@ export function WorkingHoursScreen() {
         ) : null}
 
         {isError ? (
-          <ThemedText type="small" style={styles.error} testID="working-hours-error">
+          <ThemedText type="small" themeColor="dangerText" testID="working-hours-error">
             No pudimos guardar tus horarios. Inténtalo más tarde.
           </ThemedText>
         ) : null}
@@ -228,9 +229,6 @@ const styles = StyleSheet.create({
     minWidth: 40,
     paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.one,
-  },
-  error: {
-    color: "#d93025",
   },
   actions: {
     alignSelf: "center",

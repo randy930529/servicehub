@@ -132,7 +132,7 @@ export function BookingScreen({ service, reviews }: BookingScreenProps) {
         )}
 
         {isError ? (
-          <ThemedText type="small" style={styles.error} testID="booking-error">
+          <ThemedText type="small" themeColor="dangerText" testID="booking-error">
             {errorHint(error)}
           </ThemedText>
         ) : null}
@@ -191,9 +191,6 @@ const styles = StyleSheet.create({
   },
   disclaimer: {
     marginTop: Spacing.three,
-  },
-  error: {
-    color: "#d93025",
   },
   actions: {
     alignSelf: "center",

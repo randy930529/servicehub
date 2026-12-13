@@ -267,7 +267,7 @@ export function ServiceFormScreen() {
           {imageNotice ? (
             <ThemedText
               type="small"
-              style={styles.errorText}
+              themeColor="dangerText"
               testID="service-image-notice"
             >
               {imageNotice}
@@ -351,7 +351,7 @@ export function ServiceFormScreen() {
               )}
             />
             {errors.category?.message ? (
-              <ThemedText type="small" style={styles.errorText}>
+              <ThemedText type="small" themeColor="dangerText">
                 {errors.category.message}
               </ThemedText>
             ) : null}
@@ -386,7 +386,7 @@ export function ServiceFormScreen() {
             {locationNotice ? (
               <ThemedText
                 type="small"
-                style={styles.errorText}
+                themeColor="dangerText"
                 testID="service-location-notice"
               >
                 {locationNotice}
@@ -397,7 +397,7 @@ export function ServiceFormScreen() {
           {errors.root?.message ? (
             <ThemedText
               type="small"
-              style={styles.errorText}
+              themeColor="dangerText"
               testID="service-server-error"
             >
               {errors.root.message}
@@ -500,9 +500,5 @@ const styles = StyleSheet.create({
   multiline: {
     minHeight: 120,
     textAlignVertical: "top",
-  },
-  errorText: {
-    // Same error red as the UI kit's TextInput.
-    color: "#ef4444",
   },
 });

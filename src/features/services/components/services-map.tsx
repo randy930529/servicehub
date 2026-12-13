@@ -6,6 +6,7 @@ import { Spacing } from "@/shared/constants/theme";
 import type { Coordinates } from "@/shared/lib/device-location";
 
 import type { Service } from "../domain/types";
+import { useTheme } from "@/shared/hooks/use-theme";
 
 /**
  * How much of the map a radius filter should fill. A radius drawn edge-to-edge
@@ -79,6 +80,7 @@ export function ServicesMap({
   selectedId,
   onSelect,
 }: ServicesMapProps) {
+  const theme = useTheme();
   const pins = mappable(services);
   const region = initialRegion(center, radiusKm, services);
 
@@ -118,7 +120,7 @@ export function ServicesMap({
           description={service.providerName}
           // The selected pin is tinted rather than scaled: resizing a marker
           // moves its anchor, so the pin would appear to drift on selection.
-          pinColor={service.id === selectedId ? "#3c87f7" : undefined}
+          pinColor={service.id === selectedId ? theme.brandAccent : undefined}
           onPress={() => onSelect(service.id)}
         />
       ))}

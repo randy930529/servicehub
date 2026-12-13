@@ -1,4 +1,4 @@
-import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
+import { FlatList, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ThemedText } from "@/shared/components/themed-text";
@@ -11,6 +11,7 @@ import { formatPriceMXN } from "@/shared/lib/format-price";
 
 import type { Payment } from "../domain/types";
 import { usePaymentHistoryQuery } from "../queries/use-payment-history-query";
+import { Spinner } from "@/shared/components/ui/spinner";
 
 const STATUS_LABEL: Record<Payment["status"], string> = {
   requires_payment: "Pendiente",
@@ -87,7 +88,7 @@ export function PaymentHistoryScreen() {
 
         {isPending ? (
           <View style={styles.centered} testID="payments-loading">
-            <ActivityIndicator size="large" color="#3c87f7" />
+            <Spinner />
           </View>
         ) : isError ? (
           <View style={styles.centered} testID="payments-error">

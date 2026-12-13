@@ -28,6 +28,7 @@ import {
 } from "../components/service-filters-bar";
 import type { ServiceCategory, ServiceFilters } from "../domain/types";
 import { useServicesQuery } from "../queries/use-services-query";
+import { Spinner } from "@/shared/components/ui/spinner";
 
 function errorHint(error: unknown): string {
   if (error instanceof ApiError && error.kind === "network") {
@@ -149,7 +150,7 @@ export function CatalogScreen() {
 
         {isPending ? (
           <View style={styles.centered} testID="catalog-loading">
-            <ActivityIndicator size="large" color="#3c87f7" />
+            <Spinner />
             <ThemedText type="small" themeColor="textSecondary">
               Cargando servicios…
             </ThemedText>
