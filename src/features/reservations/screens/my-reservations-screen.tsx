@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
+import { FlatList, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ThemedText } from "@/shared/components/themed-text";
@@ -22,6 +22,7 @@ import {
   useConfirmReservationMutation,
 } from "../queries/use-reservation-mutations";
 import { useReservationsQuery } from "../queries/use-reservations-query";
+import { Spinner } from "@/shared/components/ui/spinner";
 
 const STATUS_LABELS: Record<Reservation["status"], string> = {
   pending: "Pendiente",
@@ -216,7 +217,7 @@ function RefundNotice({
   // `manual`: the booking is cancelled either way, and saying "revisamos" is
   // more honest than a cheerful message about money that has not moved.
   return (
-    <ThemedText type="small" style={styles.warning} testID={testID}>
+    <ThemedText type="small" themeColor="warningText" testID={testID}>
       Cancelamos la reserva, pero el reembolso quedó pendiente de revisión.
     </ThemedText>
   );
@@ -251,7 +252,7 @@ export function MyReservationsScreen() {
 
         {isPending ? (
           <View style={styles.centered} testID="reservations-loading">
-            <ActivityIndicator size="large" color="#3c87f7" />
+            <Spinner />
           </View>
         ) : isError ? (
           <View style={styles.centered} testID="reservations-error">
@@ -345,9 +346,6 @@ const styles = StyleSheet.create({
   centeredText: {
     marginBottom: Spacing.two,
     textAlign: "center",
-  },
-  warning: {
-    color: "#b45309",
   },
   listContent: {
     gap: Spacing.three,

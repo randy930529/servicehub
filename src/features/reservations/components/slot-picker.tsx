@@ -90,14 +90,14 @@ export function SlotPicker({ serviceId, selected, onSelect }: SlotPickerProps) {
                 styles.chip,
                 {
                   backgroundColor: isActive
-                    ? "#3c87f7"
+                    ? theme.brand
                     : theme.backgroundElement,
                 },
               ]}
             >
               <ThemedText
                 type="small"
-                themeColor={isActive ? "background" : "text"}
+                themeColor={isActive ? "onBrand" : "text"}
               >
                 {formatDayLabel(group.day)}
               </ThemedText>
@@ -122,14 +122,14 @@ export function SlotPicker({ serviceId, selected, onSelect }: SlotPickerProps) {
                 styles.chip,
                 {
                   backgroundColor: isActive
-                    ? "#3c87f7"
+                    ? theme.brand
                     : theme.backgroundElement,
                 },
               ]}
             >
               <ThemedText
                 type="small"
-                themeColor={isActive ? "background" : "text"}
+                themeColor={isActive ? "onBrand" : "text"}
               >
                 {formatSlotLabel(slot)}
               </ThemedText>

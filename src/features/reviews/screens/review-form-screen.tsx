@@ -87,7 +87,7 @@ export function ReviewFormScreen({
             )}
           />
           {errors.rating ? (
-            <ThemedText type="small" style={styles.error} testID="review-rating-error">
+            <ThemedText type="small" themeColor="dangerText" testID="review-rating-error">
               {errors.rating.message}
             </ThemedText>
           ) : null}
@@ -112,7 +112,7 @@ export function ReviewFormScreen({
         />
 
         {isError ? (
-          <ThemedText type="small" style={styles.error} testID="review-error">
+          <ThemedText type="small" themeColor="dangerText" testID="review-error">
             {errorHint(error)}
           </ThemedText>
         ) : null}
@@ -150,9 +150,6 @@ const styles = StyleSheet.create({
   },
   field: {
     gap: Spacing.one,
-  },
-  error: {
-    color: "#d93025",
   },
   actions: {
     alignSelf: "center",

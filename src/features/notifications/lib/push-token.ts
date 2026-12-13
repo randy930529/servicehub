@@ -4,6 +4,7 @@ import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 
 import type { DevicePlatform, PushTokenResult } from "../domain/types";
+import { Colors } from "@/shared/constants/theme";
 
 /**
  * Getting a push token is device I/O — permissions, OS channels, a round-trip
@@ -28,7 +29,9 @@ async function ensureAndroidChannel(): Promise<void> {
   await Notifications.setNotificationChannelAsync(DEFAULT_CHANNEL_ID, {
     name: "Notificaciones",
     importance: Notifications.AndroidImportance.DEFAULT,
-    lightColor: "#3c87f7",
+    // The Android channel colour is native config, not a rendered style, so
+    // it reads the token directly instead of through a hook.
+    lightColor: Colors.light.brandAccent,
   });
 }
 

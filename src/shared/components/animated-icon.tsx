@@ -124,6 +124,13 @@ const styles = StyleSheet.create({
     height: 128,
     position: 'absolute',
   },
+  /**
+   * The only hex left outside the token file, and on purpose: this has to be
+   * byte-identical to `app.json`'s native splash `backgroundColor`, or the
+   * hand-off from the OS splash to this overlay flashes. It is a build-time
+   * constant shared with native config, not a theme colour — a token that the
+   * theme could change would break the seam it exists to hide.
+   */
   backgroundSolidColor: {
     ...StyleSheet.absoluteFill,
     backgroundColor: '#208AEF',

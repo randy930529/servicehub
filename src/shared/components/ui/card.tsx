@@ -2,7 +2,7 @@ import { type ReactNode } from "react";
 import { StyleSheet, View, type ViewProps } from "react-native";
 
 import { ThemedText } from "@/shared/components/themed-text";
-import { Spacing } from "@/shared/constants/theme";
+import { Radius, Spacing } from "@/shared/constants/theme";
 import { useTheme } from "@/shared/hooks/use-theme";
 
 export type CardProps = ViewProps & {
@@ -27,7 +27,7 @@ export function Card({
     <View
       style={[
         styles.card,
-        { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected },
+        { backgroundColor: theme.backgroundElement, borderColor: theme.border },
         style,
       ]}
       {...rest}
@@ -53,7 +53,7 @@ export function Card({
         <View
           style={[
             styles.footer,
-            { borderTopColor: theme.backgroundSelected },
+            { borderTopColor: theme.border },
             paddingStyles[padding],
           ]}
         >
@@ -66,7 +66,7 @@ export function Card({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 16,
+    borderRadius: Radius.lg,
     borderWidth: 1,
     overflow: "hidden",
   },

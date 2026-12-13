@@ -13,6 +13,7 @@ import {
 import { AnimatedSplashOverlay } from "@/shared/components/animated-icon";
 import { useResolvedColorScheme } from "@/shared/hooks/use-resolved-color-scheme";
 import { createQueryClient } from "@/shared/lib/query-client";
+import { useUIStore } from "@/shared/stores/ui.store";
 
 const queryClient = createQueryClient();
 
@@ -24,6 +25,7 @@ export default function RootLayout() {
   const scheme = useResolvedColorScheme();
 
   const hydrate = useAuthStore((state) => state.hydrate);
+  const hydrateTheme = useUIStore((state) => state.hydrateTheme);
   const isHydrated = useAuthStore((state) => state.isHydrated);
   const token = useAuthStore((state) => state.token);
 
@@ -31,7 +33,14 @@ export default function RootLayout() {
   // (and their device re-registers for push).
   useEffect(() => {
     void hydrate();
-  }, [hydrate]);
+    // As early as there is to be: the preference lives on disk and the read
+    // is async, so the first frame is painted in the default theme and
+    // repainted once it lands. On a cold start the splash overlay covers
+    // that; on a dev reload, which skips the splash, the flash is visible.
+    // Removing it entirely would mean blocking the first render on file I/O,
+    // which is a worse trade than a frame of the wrong background.
+    void hydrateTheme();
+  }, [hydrate, hydrateTheme]);
 
   // The app layer is the only place that may know about both features: auth
   // owns the session, notifications owns the device token, and neither is

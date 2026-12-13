@@ -1,18 +1,25 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ThemedText } from "@/shared/components/themed-text";
 import { ThemedView } from "@/shared/components/themed-view";
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
-import { BottomTabInset, MaxContentWidth, Spacing } from "@/shared/constants/theme";
+import {
+  BottomTabInset,
+  MaxContentWidth,
+  Radius,
+  Spacing,
+} from "@/shared/constants/theme";
+import { useTheme } from "@/shared/hooks/use-theme";
 import { ApiError } from "@/shared/lib/api-error";
 
 import type { Conversation } from "../domain/types";
 import { formatChatTime } from "../lib/format-chat-time";
 import { useConversationsQuery } from "../queries/use-conversations-query";
+import { Spinner } from "@/shared/components/ui/spinner";
 
 function errorHint(error: unknown): string {
   if (error instanceof ApiError && error.kind === "network") {
@@ -31,6 +38,8 @@ function ConversationRow({
   now: number;
   onPress: () => void;
 }) {
+  const theme = useTheme();
+
   return (
     <Pressable
       onPress={onPress}
@@ -54,8 +63,10 @@ function ConversationRow({
               // A dot, not a number: the server derives this from the last
               // message and the read mark, with no per-conversation count.
               <View
-                style={styles.unreadDot}
+                style={[styles.unreadDot, { backgroundColor: theme.brandAccent }]}
                 testID={`conversation-unread-${conversation.id}`}
+                // Colour alone is never the message: the row also says it.
+                accessibilityLabel="Mensajes sin leer"
               />
             ) : null}
           </View>
@@ -89,7 +100,7 @@ export function ConversationsScreen() {
 
         {isPending ? (
           <View style={styles.centered} testID="conversations-loading">
-            <ActivityIndicator size="large" color="#3c87f7" />
+            <Spinner />
           </View>
         ) : isError ? (
           <View style={styles.centered} testID="conversations-error">
@@ -197,8 +208,7 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   unreadDot: {
-    backgroundColor: "#3c87f7",
-    borderRadius: 5,
+    borderRadius: Radius.full,
     height: 10,
     width: 10,
   },
