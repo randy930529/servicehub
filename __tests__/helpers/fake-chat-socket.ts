@@ -31,34 +31,52 @@ type FakeStateType = {
   sent: string[];
   markReadCalls: number;
   typing: boolean[];
+  /** Flip to false to stage "the phone has no signal". */
+  connected: boolean;
 };
 
 export const fakeSocketState: FakeStateType = {
   handlers: null,
-  sendResult: { ok: false, error: "no configurado" },
+  sendResult: { ok: false, error: "no configurado", retryable: false },
   sent: [],
   markReadCalls: 0,
   typing: [],
+  connected: true,
 };
 
 /** Back to a clean slate between cases. */
 export function resetFakeSocket() {
   fakeSocketState.handlers = null;
-  fakeSocketState.sendResult = { ok: false, error: "no configurado" };
+  fakeSocketState.sendResult = {
+    ok: false,
+    error: "no configurado",
+    retryable: false,
+  };
   fakeSocketState.sent.length = 0;
   fakeSocketState.markReadCalls = 0;
   fakeSocketState.typing.length = 0;
+  fakeSocketState.connected = true;
 }
 
 export function connectToConversation({ handlers }: ConnectToConversationInput) {
   fakeSocketState.handlers = handlers;
-  // The real client reports this as soon as the room join is acked.
+  // The real client reports both of these as soon as the room join is acked.
   handlers.onStatus("online");
+  handlers.onReady();
 
   return {
-    async send(body: string): Promise<SendResultType> {
+    isConnected: () => fakeSocketState.connected,
+    async send(body: string, clientId: string): Promise<SendResultType> {
       fakeSocketState.sent.push(body);
-      return fakeSocketState.sendResult;
+
+      const staged = fakeSocketState.sendResult;
+
+      // The real server echoes the client id back; a double that forgets to
+      // would make the local copy look like a different message and leave two
+      // bubbles on screen.
+      return staged.ok
+        ? { ok: true, message: { ...staged.message, clientId } }
+        : staged;
     },
     setTyping(isTyping: boolean) {
       fakeSocketState.typing.push(isTyping);

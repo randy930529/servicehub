@@ -19,6 +19,7 @@ export interface ApiChatMessage {
   conversationId: string;
   senderId: string;
   body: string;
+  clientId?: string | null;
   createdAt?: string | null;
   readByPeer?: boolean;
 }
@@ -61,6 +62,9 @@ export function toChatMessage(api: ApiChatMessage): ChatMessage {
     conversationId: api.conversationId,
     senderId: api.senderId,
     body: api.body,
+    clientId: api.clientId ?? null,
+    // Anything the server hands back is, by definition, stored.
+    status: "sent",
     createdAt: api.createdAt ?? null,
     readByPeer: api.readByPeer ?? false,
   };

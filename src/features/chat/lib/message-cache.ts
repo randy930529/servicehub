@@ -31,6 +31,32 @@ export function upsertMessage(
 }
 
 /**
+ * Takes in a message the server has confirmed, retiring the local copy of it.
+ *
+ * A message this device sent exists twice for a moment: the bubble shown the
+ * instant it was written, keyed by its client id, and the stored one the
+ * server hands back with an id of its own. Matching them on the client id and
+ * dropping the local one is what turns "sending" into "sent" instead of
+ * leaving two identical bubbles on screen.
+ *
+ * Everything that comes back from the server goes through here — the ack, the
+ * room broadcast and the refetched history all carry the same message.
+ */
+export function settleMessage(
+  current: ChatMessage[],
+  incoming: ChatMessage,
+): ChatMessage[] {
+  if (!incoming.clientId) return upsertMessage(current, incoming);
+
+  const withoutLocalCopy = current.filter(
+    (message) =>
+      message.status === "sent" || message.clientId !== incoming.clientId,
+  );
+
+  return upsertMessage(withoutLocalCopy, incoming);
+}
+
+/**
  * Applies the other side's read mark: everything I sent at or before `at` has
  * been seen.
  *

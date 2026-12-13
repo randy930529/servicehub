@@ -32,11 +32,28 @@ export interface Conversation {
   updatedAt: string | null;
 }
 
+/**
+ * Where a message is in its life.
+ *
+ * `pending` and `failed` only ever exist on this device: the server has no
+ * such states, because from its side a message either got stored or never
+ * arrived. They are what lets the thread show what you wrote before the
+ * network agrees that you wrote it.
+ */
+export type ChatMessageStatus = "sent" | "pending" | "failed";
+
 export interface ChatMessage {
   id: string;
   conversationId: string;
   senderId: string;
   body: string;
+  /**
+   * The id this message was born with, when it has one. Present on anything
+   * this device sent since offline support; `null` on older messages and on
+   * everything written by the other side.
+   */
+  clientId: string | null;
+  status: ChatMessageStatus;
   createdAt: string | null;
   /**
    * Whether the other person has seen it. Only meaningful on my own messages —
