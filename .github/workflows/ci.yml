@@ -56,6 +56,14 @@ jobs:
         # is a CI run that can go red with no commit behind it.
         run: pnpm install --frozen-lockfile --config.strict-dep-builds=false
 
+      - name: Generate Expo type declarations
+        # `expo-env.d.ts` is gitignored by Expo's own template and is what
+        # declares the CSS-module types, so without it `tsc` fails on the
+        # `global.css` imports. This regenerates it and leaves tsconfig.json
+        # byte-identical.
+        if: matrix.package == 'app'
+        run: npx expo customize tsconfig.json
+
       - name: Typecheck
         run: npx tsc --noEmit
 
