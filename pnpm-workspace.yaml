@@ -1,6 +1,11 @@
 allowBuilds:
   msw: true
   unrs-resolver: true
+  # Detox ships a native test runner; its postinstall is what puts it in
+  # place. `dtrace-provider` is an optional dependency of its logger and
+  # fails to build on most machines without consequence.
+  detox: true
+  dtrace-provider: true
 
 # React Native no soporta el node_modules aislado de pnpm. Además, en Windows
 # el segmento `.pnpm/<pkg>@<version>_<hash>/node_modules/` empuja las rutas de

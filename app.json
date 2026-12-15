@@ -76,7 +76,8 @@
           "merchantIdentifier": "merchant.com.randy.dev.servicehub",
           "enableGooglePay": false
         }
-      ]
+      ],
+      "@config-plugins/detox"
     ],
     "experiments": {
       "typedRoutes": true,

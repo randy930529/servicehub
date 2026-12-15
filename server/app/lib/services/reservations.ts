@@ -11,7 +11,7 @@ import {
   MAX_AVAILABILITY_DAYS,
   type WorkingHoursType,
 } from "@/app/lib/helpers";
-import { ZodSubmitHandler, type SubmitError } from "@/app/lib/core";
+import { ZodSubmitHandler } from "@/app/lib/core";
 import {
   voidPaymentForReservation,
   type VoidPaymentOutcomeType,

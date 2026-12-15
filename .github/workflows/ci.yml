@@ -1,0 +1,87 @@
+name: CI
+
+# Every pull request, and the two branches the flow actually integrates into.
+# Feature branches are covered by their own PR, so running them twice would
+# only buy a slower queue.
+on:
+  pull_request:
+  push:
+    branches: [master, develop]
+
+# A second push to the same branch makes the first run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # One job per package rather than one job that does both: they have
+  # different runtimes, different test runners and different failure modes,
+  # and a red square should say which half is broken without opening it.
+  checks:
+    name: ${{ matrix.package }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      # Both halves report. Stopping the server job because the app job
+      # failed hides whichever of the two is the real problem.
+      fail-fast: false
+      matrix:
+        include:
+          - package: app
+            directory: .
+          - package: server
+            directory: server
+
+    defaults:
+      run:
+        working-directory: ${{ matrix.directory }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          # Matches what the Dockerfile runs and what the server needs for
+          # `node --test --experimental-test-coverage`.
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ${{ matrix.directory }}/pnpm-lock.yaml
+
+      - name: Install
+        # Frozen: a CI run that silently resolves a newer transitive package
+        # is a CI run that can go red with no commit behind it.
+        run: pnpm install --frozen-lockfile --config.strict-dep-builds=false
+
+      - name: Generate Expo type declarations
+        # `expo-env.d.ts` is gitignored by Expo's own template and is what
+        # declares the CSS-module types, so without it `tsc` fails on the
+        # `global.css` imports. This regenerates it and leaves tsconfig.json
+        # byte-identical.
+        if: matrix.package == 'app'
+        run: npx expo customize tsconfig.json
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Test with coverage
+        # The thresholds live in jest.config.js and in the server's own
+        # script, so this step is the gate: below the floor, it fails here.
+        run: ${{ matrix.package == 'app' && 'pnpm test:ci' || 'pnpm test:coverage' }}
+
+      - name: Upload coverage
+        # Even on failure: the report is most useful exactly when the
+        # threshold was the thing that broke.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ matrix.package }}
+          path: ${{ matrix.directory }}/coverage
+          if-no-files-found: ignore
+          retention-days: 7

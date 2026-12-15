@@ -6,9 +6,10 @@
     "dev": "node --import tsx server.ts",
     "build": "next build",
     "start": "node --import tsx server.ts --prod",
-    "lint": "next lint",
+    "lint": "eslint .",
     "seed": "tsx app/lib/scripts/seed.ts",
-    "test": "node --import tsx --test \"__tests__/**/*.test.ts\""
+    "test": "node --import tsx --test \"__tests__/**/*.test.ts\"",
+    "test:coverage": "node --import tsx --test --experimental-test-coverage --test-coverage-exclude=\"**/*.test.ts\" --test-coverage-lines=85 --test-coverage-branches=85 --test-coverage-functions=75 \"__tests__/**/*.test.ts\""
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1094.0",

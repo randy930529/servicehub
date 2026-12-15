@@ -11,6 +11,9 @@ export default function Home() {
       <p>Minimal backend for the services catalog.</p>
       <ul>
         <li>
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages --
+              /api/services is a JSON endpoint, not a page: `<Link>` would
+              client-side navigate to a response the router cannot render. */}
           <a href="/api/services">GET /api/services</a> — paginated catalog
         </li>
         <li>

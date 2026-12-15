@@ -67,6 +67,7 @@ export function HomeScreen() {
         />
         <Button
           label="Playground de componentes →"
+          testID="home-playground-link"
           variant="ghost"
           size="md"
           onPress={() => router.push("/playground")}

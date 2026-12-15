@@ -1,7 +1,12 @@
 # Dependencies
 node_modules/
 *-lock.json
-*-lock.yaml
+
+# The pnpm lockfiles are **tracked**, deliberately. CI cannot reproduce an
+# install without them: `--frozen-lockfile` has nothing to freeze, so every
+# run resolves fresh and a transitive release can turn a green pipeline red
+# with no commit behind it. They were ignored here before there was a CI to
+# care.
 
 # Expo
 .expo/
@@ -69,3 +74,7 @@ expo-cli-*.log
 eas.json
 
 /secrets
+# Test output
+coverage/
+# Detox screenshots and logs from a failed run
+artifacts/

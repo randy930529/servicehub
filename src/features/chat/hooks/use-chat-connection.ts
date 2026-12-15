@@ -75,6 +75,17 @@ export function useChatConnection({
   const outboxRef = useRef<OutboxEntryType[]>([]);
   /** One flush at a time: a reconnect storm must not send everything twice. */
   const flushing = useRef(false);
+  /**
+   * Resolves once the queue has been read off the device.
+   *
+   * The socket can be ready before the disk is: `onReady` fires after a
+   * network round trip, the hydration read after a filesystem one, and
+   * neither waits for the other. Without this the flush on connect looked at
+   * an empty queue and did nothing — so a message written before the app was
+   * killed sat there until the *next* reconnect, which on a good network may
+   * never come.
+   */
+  const hydrated = useRef<Promise<void> | null>(null);
 
   /**
    * The token is read through a ref so a rotation does not tear the socket
@@ -118,7 +129,7 @@ export function useChatConnection({
 
     let cancelled = false;
 
-    void (async () => {
+    hydrated.current = (async () => {
       const [stored, cached] = await Promise.all([
         loadOutbox(),
         loadCachedMessages(conversationId),
@@ -160,6 +171,9 @@ export function useChatConnection({
     if (!connection || flushing.current) return;
 
     flushing.current = true;
+
+    // The queue has to be on hand before it can be sent; see `hydrated`.
+    await hydrated.current;
 
     try {
       for (const entry of pendingFor(outboxRef.current, conversationId)) {

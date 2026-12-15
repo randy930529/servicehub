@@ -101,7 +101,7 @@ let io: IoServerType;
 let store: FakeStoreType;
 let port: number;
 /** Every client opened by a test, closed between cases. */
-let clients: ClientSocketType[] = [];
+const clients: ClientSocketType[] = [];
 
 /** Connects as `userId`, or with whatever raw token is given. */
 function openSocket(options: {

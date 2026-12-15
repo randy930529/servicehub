@@ -14,7 +14,8 @@ type MongooseCache = {
 };
 
 declare global {
-  // eslint-disable-next-line no-var
+  // `var` is not a style choice here: `let`/`const` in a `declare global`
+  // block do not land on `globalThis`, which is the whole point of the cache.
   var _mongooseCache: MongooseCache | undefined;
 }
 

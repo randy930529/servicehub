@@ -17,7 +17,7 @@ export interface SubmitConfig {
 export interface SubmitError {
   type: "VALIDATION_ERROR" | "BODY_ERROR" | "UNKNOWN_ERROR";
   message: string;
-  errors?: Record<string, any>;
+  errors?: Record<string, unknown>;
 }
 
 /**
@@ -105,5 +105,5 @@ export abstract class AbstractSubmitHandler<TData, TModel> {
    * @param data The data to submit.
    * @returns A promise that resolves to the submitted data.
    */
-  abstract submit(request: Request): Promise<any>;
+  abstract submit(request: Request): Promise<unknown>;
 }
