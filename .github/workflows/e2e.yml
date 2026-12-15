@@ -1,0 +1,103 @@
+name: E2E (Detox)
+
+# **Not on every pull request, on purpose.**
+#
+# A Detox run needs a prebuild, a Gradle build and a booted emulator: twenty
+# minutes on a good day, and an emulator on a hosted runner is the flakiest
+# thing in any pipeline. Gating every PR on it would train everyone to ignore
+# a red square, which is worse than not having it.
+#
+# So it runs on demand, and nightly against `develop` — where a failure is
+# news rather than noise.
+on:
+  workflow_dispatch:
+  schedule:
+    # 04:00 UTC: after the day's merges, before anyone starts.
+    - cron: "0 4 * * *"
+
+jobs:
+  android:
+    name: android emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    # The app talks to a real backend; e2e without one would only prove the
+    # login screen renders.
+    services:
+      mongo:
+        image: mongo:8
+        ports: ["27017:27017"]
+
+    env:
+      EXPO_PUBLIC_API_URL: http://10.0.2.2:3000
+      NEXT_MONGODB_URI: mongodb://localhost:27017/servicehub
+      DETOX_AVD_NAME: Pixel_API_34
+      # The account the suite signs in as, and the throwaway secret the
+      # ephemeral API signs its tokens with. Both come from repository
+      # secrets: neither belongs in a file anybody can read.
+      E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
+      E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+      NEXT_JWT_SECRET: ${{ secrets.E2E_JWT_SECRET }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install app dependencies
+        run: pnpm install --frozen-lockfile --config.strict-dep-builds=false
+
+      - name: Install server dependencies
+        run: pnpm install --frozen-lockfile --config.strict-dep-builds=false
+        working-directory: server
+
+      - name: Seed and start the API
+        run: |
+          pnpm seed
+          pnpm build
+          pnpm start --prod &
+          # The app is useless against a server that is not up yet.
+          npx wait-on http://localhost:3000/api/services --timeout 120000
+        working-directory: server
+
+      - name: Prebuild the native project
+        # `android/` is not in the repository — this is a CNG project, and
+        # the Detox wiring comes from `@config-plugins/detox` at this step.
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build the app and the instrumentation APK
+        run: |
+          cd android
+          ./gradlew assembleDebug assembleAndroidTest -DtestBuildType=debug
+
+      - name: Run Detox
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          avd-name: ${{ env.DETOX_AVD_NAME }}
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: npx detox test --configuration android.emu.debug --headless --record-logs all
+
+      - name: Upload Detox artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: detox-artifacts
+          path: artifacts
+          if-no-files-found: ignore
+          retention-days: 7
