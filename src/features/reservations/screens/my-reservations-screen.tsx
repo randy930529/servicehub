@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { memo, useCallback, useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -42,7 +42,7 @@ function errorHint(error: unknown): string {
   return "Estamos teniendo problemas con el servidor. Inténtalo más tarde.";
 }
 
-function ReservationRow({
+function ReservationRowComponent({
   reservation,
   now,
   role,
@@ -224,11 +224,24 @@ function RefundNotice({
 }
 
 /** Both sides of the booking, switched by a segmented control. */
+/** A list row: memoized so cancelling one reservation redraws one card. */
+const ReservationRow = memo(ReservationRowComponent);
+
+/** Stable across renders: it closes over nothing. */
+const keyExtractor = (item: Reservation) => item.id;
+
 export function MyReservationsScreen() {
   const [role, setRole] = useState<ReservationRole>("customer");
   const [now] = useState(() => Date.now());
   const { data, isPending, isError, error, refetch, isFetching } =
     useReservationsQuery({ role });
+
+  const renderItem = useCallback(
+    ({ item }: { item: Reservation }) => (
+      <ReservationRow reservation={item} now={now} role={role} />
+    ),
+    [now, role],
+  );
 
   return (
     <ThemedView style={styles.container}>
@@ -279,10 +292,8 @@ export function MyReservationsScreen() {
           <FlatList
             testID="reservations-list"
             data={data}
-            keyExtractor={(item) => item.id}
-            renderItem={({ item }) => (
-              <ReservationRow reservation={item} now={now} role={role} />
-            )}
+            keyExtractor={keyExtractor}
+            renderItem={renderItem}
             // Inside the list, not instead of it: rendered as a sibling the
             // empty state looks identical and leaves no way to refresh — and
             // the provider side fills up without this screen being touched.

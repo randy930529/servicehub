@@ -74,7 +74,8 @@
     "test:ci": "jest --ci --coverage --maxWorkers=2",
     "test:watch": "jest --watchAll --detectOpenHandles",
     "e2e:build": "detox build --configuration android.attached.debug",
-    "e2e": "detox test --configuration android.attached.debug"
+    "e2e": "detox test --configuration android.attached.debug",
+    "bench": "jest __tests__/performance --verbose"
   },
   "private": true
 }

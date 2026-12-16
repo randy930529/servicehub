@@ -13,12 +13,11 @@ import { ThemedView } from "@/shared/components/themed-view";
 import { Button } from "@/shared/components/ui/button";
 import { TextInput } from "@/shared/components/ui/text-input";
 import { MaxContentWidth, Radius, Spacing } from "@/shared/constants/theme";
-import { useTheme } from "@/shared/hooks/use-theme";
 import { ApiError } from "@/shared/lib/api-error";
 
 import type { ChatConnectionStatus, ChatMessage } from "../domain/types";
+import { MessageBubble } from "../components/message-bubble";
 import { useChatConnection } from "../hooks/use-chat-connection";
-import { formatChatTime } from "../lib/format-chat-time";
 import { useConversationQuery } from "../queries/use-conversation-query";
 import { useMessagesQuery } from "../queries/use-messages-query";
 import { Spinner } from "@/shared/components/ui/spinner";
@@ -44,83 +43,6 @@ function errorHint(error: unknown): string {
   return "No pudimos cargar la conversación.";
 }
 
-function MessageBubble({
-  message,
-  isMine,
-  now,
-}: {
-  message: ChatMessage;
-  isMine: boolean;
-  now: number;
-}) {
-  const theme = useTheme();
-
-  return (
-    <View
-      style={[styles.bubbleRow, isMine ? styles.bubbleRowMine : null]}
-      testID={`message-${message.id}`}
-    >
-      <View
-        style={[
-          styles.bubble,
-          {
-            // `brandPressed` rather than `brand` for my own bubble: the
-            // timestamp inside it is secondary text, and only the deeper blue
-            // leaves room for a muted foreground that still clears AA.
-            backgroundColor: isMine
-              ? theme.brandPressed
-              : theme.backgroundElement,
-          },
-        ]}
-      >
-        <ThemedText themeColor={isMine ? "onBrand" : "text"}>
-          {message.body}
-        </ThemedText>
-
-        <View style={styles.bubbleMeta}>
-          <ThemedText
-            type="small"
-            themeColor={isMine ? "onBrandMuted" : "textSecondary"}
-          >
-            {formatChatTime(message.createdAt, now)}
-          </ThemedText>
-
-          {/*
-            Three states, one line, in the order they happen: on its way, on
-            the server but unseen, seen. A message that is still queued must
-            never look delivered — that is the whole point of showing this.
-          */}
-          {message.status === "pending" ? (
-            <ThemedText
-              type="small"
-              themeColor={isMine ? "onBrandMuted" : "textSecondary"}
-              testID={`message-pending-${message.id}`}
-            >
-              · Enviando…
-            </ThemedText>
-          ) : message.status === "failed" ? (
-            <ThemedText
-              type="small"
-              themeColor={isMine ? "onBrandMuted" : "dangerText"}
-              testID={`message-failed-${message.id}`}
-            >
-              · Sin enviar
-            </ThemedText>
-          ) : isMine && message.readByPeer ? (
-            <ThemedText
-              type="small"
-              themeColor="onBrandMuted"
-              testID={`message-read-${message.id}`}
-            >
-              · Visto
-            </ThemedText>
-          ) : null}
-        </View>
-      </View>
-    </View>
-  );
-}
-
 export type ChatScreenProps = {
   /**
    * The other person — the only id this screen is given.
@@ -143,6 +65,9 @@ export type ChatScreenProps = {
  * Query cache entry, so this screen reads a single list. What it owns on top
  * of that is the composer, the typing signal and the "visto" marker.
  */
+/** Stable across renders: it closes over nothing. */
+const keyExtractor = (item: ChatMessage) => item.id;
+
 export function ChatScreen({ peerId, peerName, token }: ChatScreenProps) {
   const [draft, setDraft] = useState("");
   const [sendError, setSendError] = useState<string | null>(null);
@@ -233,6 +158,17 @@ export function ChatScreen({ peerId, peerName, token }: ChatScreenProps) {
     }
   }
 
+  const renderItem = useCallback(
+    ({ item }: { item: ChatMessage }) => (
+      <MessageBubble
+        message={item}
+        isMine={item.senderId !== peerId}
+        now={now}
+      />
+    ),
+    [now, peerId],
+  );
+
   return (
     <ThemedView style={styles.container}>
       <KeyboardAvoidingView
@@ -293,14 +229,8 @@ export function ChatScreen({ peerId, peerName, token }: ChatScreenProps) {
               // new messages appear where the eye already is.
               inverted
               data={data}
-              keyExtractor={(item) => item.id}
-              renderItem={({ item }) => (
-                <MessageBubble
-                  message={item}
-                  isMine={item.senderId !== peerId}
-                  now={now}
-                />
-              )}
+              keyExtractor={keyExtractor}
+              renderItem={renderItem}
               contentContainerStyle={styles.listContent}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
