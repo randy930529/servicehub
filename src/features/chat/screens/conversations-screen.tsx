@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { memo, useCallback, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -28,7 +28,7 @@ function errorHint(error: unknown): string {
   return "Estamos teniendo problemas con el servidor. Inténtalo más tarde.";
 }
 
-function ConversationRow({
+function ConversationRowComponent({
   conversation,
   now,
   onPress,
@@ -36,13 +36,18 @@ function ConversationRow({
   conversation: Conversation;
   /** Pinned by the screen: reading the clock during render is impure. */
   now: number;
-  onPress: () => void;
+  /**
+   * Receives the conversation rather than closing over it, so the screen can
+   * hold one stable handler for every row instead of one arrow per row per
+   * render — which is what makes the `memo` below worth anything.
+   */
+  onPress: (conversation: Conversation) => void;
 }) {
   const theme = useTheme();
 
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => onPress(conversation)}
       testID={`conversation-row-${conversation.id}`}
       accessibilityRole="button"
     >
@@ -85,11 +90,38 @@ function ConversationRow({
 }
 
 /** The caller's conversations, most recently active first. */
+/** A list row: memoized so a new message redraws one row, not the thread list. */
+const ConversationRow = memo(ConversationRowComponent);
+
+/** Stable across renders: it closes over nothing. */
+const keyExtractor = (item: Conversation) => item.id;
+
 export function ConversationsScreen() {
   const router = useRouter();
   const [now] = useState(() => Date.now());
   const { data, isPending, isError, error, refetch, isFetching } =
     useConversationsQuery();
+
+  /** One handler for the whole list; see `ConversationRow`'s memo. */
+  const handleOpen = useCallback(
+    (conversation: Conversation) => {
+      router.push({
+        pathname: "/chat",
+        params: {
+          peerId: conversation.peer.id,
+          peerName: conversation.peer.name,
+        },
+      });
+    },
+    [router],
+  );
+
+  const renderItem = useCallback(
+    ({ item }: { item: Conversation }) => (
+      <ConversationRow conversation={item} now={now} onPress={handleOpen} />
+    ),
+    [handleOpen, now],
+  );
 
   return (
     <ThemedView style={styles.container}>
@@ -127,22 +159,8 @@ export function ConversationsScreen() {
           <FlatList
             testID="conversations-list"
             data={data}
-            keyExtractor={(item) => item.id}
-            renderItem={({ item }) => (
-              <ConversationRow
-                conversation={item}
-                now={now}
-                onPress={() =>
-                  router.push({
-                    pathname: "/chat",
-                    params: {
-                      peerId: item.peer.id,
-                      peerName: item.peer.name,
-                    },
-                  })
-                }
-              />
-            )}
+            keyExtractor={keyExtractor}
+            renderItem={renderItem}
             // The empty state lives *inside* the list rather than replacing
             // it. Rendered as a sibling it looked identical and left the
             // screen with no way to refresh — which is exactly the screen

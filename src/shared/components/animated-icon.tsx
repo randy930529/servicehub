@@ -84,7 +84,17 @@ export function AnimatedIcon() {
   return (
     <View style={styles.iconContainer}>
       <Animated.View entering={glowKeyframe.duration(60 * 1000 * 4)} style={styles.glow}>
-        <Image style={styles.glow} source={require('@/assets/images/logo-glow.png')} />
+        {/*
+        One `require`, three files: Metro resolves `logo-glow@2x.png` and
+        `@3x` by screen density on its own, and Android App Bundle ships each
+        device only its own copy.
+
+        The glow is drawn at 201x201 (see `styles.glow`). It used to be a
+        single 604x604 file — the @3x — handed to every density, so a 1x
+        screen downloaded 324 KB and decoded 1.46 MB of pixels to paint a
+        201-point blur. Now it takes the 55 KB variant and decodes 162 KB.
+      */}
+      <Image style={styles.glow} source={require('@/assets/images/logo-glow.png')} />
       </Animated.View>
 
       <Animated.View entering={keyframe.duration(DURATION)} style={styles.background} />

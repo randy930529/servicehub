@@ -1,15 +1,25 @@
 import { jest } from "@jest/globals";
 
-jest.mock("expo-router", () => ({
-  useRouter: () => ({
+jest.mock("expo-router", () => {
+  // **One object, built once.** The real `useRouter()` returns a module-level
+  // singleton, so it keeps its identity across renders; a mock that returned a
+  // fresh object per call invalidated every `useCallback` that depends on the
+  // router, and with it every `memo` downstream. That made screen tests report
+  // re-renders the app does not actually do — and hid the opposite: a real
+  // memoization fix measured as no improvement at all.
+  const router = {
     replace: jest.fn(),
     push: jest.fn(),
     back: jest.fn(),
-  }),
-  // No route params by default; screens that read them (the service form)
-  // override this mock per test file to drive create vs. edit mode.
-  useLocalSearchParams: () => ({}),
-}));
+  };
+
+  return {
+    useRouter: () => router,
+    // No route params by default; screens that read them (the service form)
+    // override this mock per test file to drive create vs. edit mode.
+    useLocalSearchParams: () => ({}),
+  };
+});
 
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),

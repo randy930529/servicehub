@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -20,15 +20,39 @@ import {
 
 import { SearchBar } from "../components/search-bar";
 import { ServiceCard } from "../components/service-card";
-import { ServicesMap } from "../components/services-map";
 import { ViewModeToggle, type ViewMode } from "../components/view-mode-toggle";
 import {
   ServiceFiltersBar,
   type RadiusOption,
 } from "../components/service-filters-bar";
-import type { ServiceCategory, ServiceFilters } from "../domain/types";
+import type { Service, ServiceCategory, ServiceFilters } from "../domain/types";
 import { useServicesQuery } from "../queries/use-services-query";
 import { Spinner } from "@/shared/components/ui/spinner";
+
+
+/**
+ * The map arrives only if somebody asks for it.
+ *
+ * `react-native-maps` is the heaviest dependency in the app and this screen is
+ * a tab the app lands on, so importing it at the top meant every cold start
+ * paid to evaluate it — including the majority of starts that never leave the
+ * list. Expo's Metro config sets `inlineRequires: false` in production, so a
+ * top-level import really is evaluated eagerly; this is not theoretical.
+ *
+ * A dynamic import is the right shape here because the map is already behind
+ * an explicit toggle: there is a natural moment to show a spinner, and no
+ * layout shift, because the two views never share the screen.
+ */
+const ServicesMap = lazy(async () => ({
+  // `require` rather than `import()`: both defer the module body to the moment
+  // this factory runs, which is the whole point, but Metro and Jest agree on
+  // `require`. A real `import()` stays a native dynamic import under this
+  // project's Babel setup, which the test VM cannot execute — so the deferral
+  // could not be verified, only asserted.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  default: (require("../components/services-map") as typeof import("../components/services-map"))
+    .ServicesMap,
+}));
 
 function errorHint(error: unknown): string {
   if (error instanceof ApiError && error.kind === "network") {
@@ -36,6 +60,9 @@ function errorHint(error: unknown): string {
   }
   return "Estamos teniendo problemas con el servidor. Inténtalo más tarde.";
 }
+
+/** Stable across renders: it closes over nothing. */
+const keyExtractor = (item: Service) => item.id;
 
 export function CatalogScreen() {
   const router = useRouter();
@@ -120,6 +147,30 @@ export function CatalogScreen() {
   const hasActiveFilters =
     debouncedSearch.trim().length > 0 || category !== null || radiusKm !== null;
 
+  /**
+   * One handler for the whole list, instead of one arrow per row per render.
+   *
+   * `ServiceCard` is memoized, and memo only holds while the props keep their
+   * identity: an inline `onPress` hands every row a new function on every
+   * keystroke and undoes it.
+   */
+  const handleServicePress = useCallback(
+    (service: Service) => {
+      router.push({
+        pathname: "/booking",
+        params: { serviceId: service.id },
+      });
+    },
+    [router],
+  );
+
+  const renderItem = useCallback(
+    ({ item }: { item: Service }) => (
+      <ServiceCard service={item} onPress={handleServicePress} />
+    ),
+    [handleServicePress],
+  );
+
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView edges={["top"]} style={styles.safeArea}>
@@ -195,13 +246,21 @@ export function CatalogScreen() {
           </View>
         ) : viewMode === "map" ? (
           <View style={styles.mapArea}>
-            <ServicesMap
-              services={data.items}
-              center={coordinates}
-              radiusKm={radiusKm}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
-            />
+            <Suspense
+              fallback={
+                <View style={styles.centered} testID="catalog-map-loading">
+                  <Spinner />
+                </View>
+              }
+            >
+              <ServicesMap
+                services={data.items}
+                center={coordinates}
+                radiusKm={radiusKm}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+              />
+            </Suspense>
             {selectedService ? (
               <View style={styles.selectedCard} testID="catalog-map-selection">
                 <ServiceCard
@@ -226,18 +285,8 @@ export function CatalogScreen() {
           <FlatList
             testID="catalog-list"
             data={data.items}
-            keyExtractor={(item) => item.id}
-            renderItem={({ item }) => (
-              <ServiceCard
-                service={item}
-                onPress={() =>
-                  router.push({
-                    pathname: "/booking",
-                    params: { serviceId: item.id },
-                  })
-                }
-              />
-            )}
+            keyExtractor={keyExtractor}
+            renderItem={renderItem}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
             refreshing={isFetching && !isFetchingNextPage}

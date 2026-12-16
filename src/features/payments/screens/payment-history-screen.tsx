@@ -1,3 +1,4 @@
+import { memo, useCallback } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -28,7 +29,7 @@ function errorHint(error: unknown): string {
   return "Estamos teniendo problemas con el servidor. Inténtalo más tarde.";
 }
 
-function Receipt({ payment }: { payment: Payment }) {
+function ReceiptComponent({ payment }: { payment: Payment }) {
   const refunded = payment.refundState !== "none";
 
   return (
@@ -74,10 +75,21 @@ function Receipt({ payment }: { payment: Payment }) {
   );
 }
 
+/** A list row: memoized so one receipt changing does not redraw the rest. */
+const Receipt = memo(ReceiptComponent);
+
+/** Stable across renders: it closes over nothing. */
+const keyExtractor = (item: Payment) => item.id;
+
 /** Receipts: what was charged, what came back, and what state it is in. */
 export function PaymentHistoryScreen() {
   const { data, isPending, isError, error, refetch, isFetching } =
     usePaymentHistoryQuery();
+
+  const renderItem = useCallback(
+    ({ item }: { item: Payment }) => <Receipt payment={item} />,
+    [],
+  );
 
   return (
     <ThemedView style={styles.container}>
@@ -113,8 +125,8 @@ export function PaymentHistoryScreen() {
           <FlatList
             testID="payments-list"
             data={data}
-            keyExtractor={(item) => item.id}
-            renderItem={({ item }) => <Receipt payment={item} />}
+            keyExtractor={keyExtractor}
+            renderItem={renderItem}
             // Inside the list, not instead of it: rendered as a sibling the
             // empty state looks identical and leaves no way to refresh — and
             // a refund lands here without the app ever being touched.

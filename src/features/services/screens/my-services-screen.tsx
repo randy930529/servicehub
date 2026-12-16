@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { memo, useCallback, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -14,6 +14,57 @@ import type { Service } from "../domain/types";
 import { useDeleteServiceMutation } from "../queries/use-service-mutations";
 import { useServicesQuery } from "../queries/use-services-query";
 
+/**
+ * One row of the provider's catalog.
+ *
+ * Extracted from `renderItem` because the actions made it impossible to
+ * memoize inline: the footer was a fresh JSX tree per row per render, so
+ * pressing "Eliminar" on one service redrew every card on screen. Taking
+ * `isDeleting` as a flag rather than the whole mutation keeps the redraw to
+ * the row that is actually busy.
+ */
+function MyServiceRowComponent({
+  service,
+  isDeleting,
+  onEdit,
+  onDelete,
+}: {
+  service: Service;
+  isDeleting: boolean;
+  onEdit: (service: Service) => void;
+  onDelete: (service: Service) => void;
+}) {
+  return (
+    <ServiceCard
+      service={service}
+      footer={
+        <View style={styles.actions}>
+          <Button
+            label="Editar"
+            variant="outline"
+            size="sm"
+            testID={`edit-service-${service.id}`}
+            onPress={() => onEdit(service)}
+          />
+          <Button
+            label="Eliminar"
+            variant="destructive"
+            size="sm"
+            testID={`delete-service-${service.id}`}
+            loading={isDeleting}
+            onPress={() => onDelete(service)}
+          />
+        </View>
+      }
+    />
+  );
+}
+
+const MyServiceRow = memo(MyServiceRowComponent);
+
+/** Stable across renders: it closes over nothing. */
+const keyExtractor = (item: Service) => item.id;
+
 /** The provider's own catalog: the entry point for editing and deleting. */
 export function MyServicesScreen() {
   const router = useRouter();
@@ -23,33 +74,63 @@ export function MyServicesScreen() {
     useServicesQuery({ mineOnly: true, sort: "recent" });
   const deleteMutation = useDeleteServiceMutation();
 
-  async function remove(service: Service) {
-    setNotice(null);
-    try {
-      await deleteMutation.mutateAsync(service.id);
-    } catch (deleteError) {
-      setNotice(
-        deleteError instanceof ApiError && deleteError.status === 401
-          ? "Tu sesión expiró. Inicia sesión de nuevo."
-          : "No pudimos eliminar el servicio. Inténtalo de nuevo.",
-      );
-    }
-  }
+  // `mutateAsync` keeps its identity across renders; the mutation object does
+  // not. Destructuring is what lets the callbacks below stay stable, and with
+  // them the memoized rows.
+  const { mutateAsync: deleteService } = deleteMutation;
 
-  function confirmRemove(service: Service) {
-    Alert.alert(
-      "Eliminar servicio",
-      `¿Seguro que quieres eliminar "${service.name}"? Esta acción no se puede deshacer.`,
-      [
-        { text: "Cancelar", style: "cancel" },
-        {
-          text: "Eliminar",
-          style: "destructive",
-          onPress: () => void remove(service),
-        },
-      ],
-    );
-  }
+  const remove = useCallback(
+    async (service: Service) => {
+      setNotice(null);
+      try {
+        await deleteService(service.id);
+      } catch (deleteError) {
+        setNotice(
+          deleteError instanceof ApiError && deleteError.status === 401
+            ? "Tu sesión expiró. Inicia sesión de nuevo."
+            : "No pudimos eliminar el servicio. Inténtalo de nuevo.",
+        );
+      }
+    },
+    [deleteService],
+  );
+
+  const confirmRemove = useCallback(
+    (service: Service) => {
+      Alert.alert(
+        "Eliminar servicio",
+        `¿Seguro que quieres eliminar "${service.name}"? Esta acción no se puede deshacer.`,
+        [
+          { text: "Cancelar", style: "cancel" },
+          {
+            text: "Eliminar",
+            style: "destructive",
+            onPress: () => void remove(service),
+          },
+        ],
+      );
+    },
+    [remove],
+  );
+
+  const handleEdit = useCallback(
+    (service: Service) => router.push(`/service-form?id=${service.id}`),
+    [router],
+  );
+
+  const deletingId = deleteMutation.isPending ? deleteMutation.variables : null;
+
+  const renderItem = useCallback(
+    ({ item }: { item: Service }) => (
+      <MyServiceRow
+        service={item}
+        isDeleting={deletingId === item.id}
+        onEdit={handleEdit}
+        onDelete={confirmRemove}
+      />
+    ),
+    [confirmRemove, deletingId, handleEdit],
+  );
 
   return (
     <ThemedView style={styles.container}>
@@ -109,40 +190,12 @@ export function MyServicesScreen() {
           <FlatList
             testID="my-services-list"
             data={data.items}
-            keyExtractor={(item) => item.id}
+            keyExtractor={keyExtractor}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
             refreshing={isFetching}
             onRefresh={refetch}
-            renderItem={({ item }) => (
-              <ServiceCard
-                service={item}
-                footer={
-                  <View style={styles.actions}>
-                    <Button
-                      label="Editar"
-                      variant="outline"
-                      size="sm"
-                      testID={`edit-service-${item.id}`}
-                      onPress={() =>
-                        router.push(`/service-form?id=${item.id}`)
-                      }
-                    />
-                    <Button
-                      label="Eliminar"
-                      variant="destructive"
-                      size="sm"
-                      testID={`delete-service-${item.id}`}
-                      loading={
-                        deleteMutation.isPending &&
-                        deleteMutation.variables === item.id
-                      }
-                      onPress={() => confirmRemove(item)}
-                    />
-                  </View>
-                }
-              />
-            )}
+            renderItem={renderItem}
           />
         )}
       </SafeAreaView>
