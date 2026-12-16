@@ -64,6 +64,14 @@ function deleteMutation(mutateAsync: (id: string) => Promise<string>) {
   return { mutateAsync, isPending: false, variables: undefined };
 }
 
+function successfulDeleteMutation() {
+  return deleteMutation(
+    jest
+      .fn<(id: string) => Promise<string>>()
+      .mockResolvedValue("svc-1"),
+  );
+}
+
 describe("MyServicesScreen", () => {
   beforeEach(() => {
     mockPush.mockReset();
@@ -85,18 +93,14 @@ describe("MyServicesScreen", () => {
       refetch: jest.fn(),
       isFetching: false,
     });
-    mockUseDeleteServiceMutation.mockReturnValue(
-      deleteMutation(jest.fn().mockResolvedValue("svc-1")),
-    );
+    mockUseDeleteServiceMutation.mockReturnValue(successfulDeleteMutation());
 
     const loading = await render(<MyServicesScreen />);
     expect(loading.getByTestId("my-services-loading")).toBeTruthy();
   });
 
   test("shows the empty state and create navigation", async () => {
-    mockUseDeleteServiceMutation.mockReturnValue(
-      deleteMutation(jest.fn().mockResolvedValue("svc-1")),
-    );
+    mockUseDeleteServiceMutation.mockReturnValue(successfulDeleteMutation());
     mockUseServicesQuery.mockReturnValue(queryResult([]));
     const empty = await render(<MyServicesScreen />);
     expect(empty.getByTestId("my-services-empty")).toBeTruthy();
@@ -107,9 +111,7 @@ describe("MyServicesScreen", () => {
 
   test("renders provider services and navigates to edit", async () => {
     mockUseServicesQuery.mockReturnValue(queryResult([SERVICE]));
-    mockUseDeleteServiceMutation.mockReturnValue(
-      deleteMutation(jest.fn().mockResolvedValue("svc-1")),
-    );
+    mockUseDeleteServiceMutation.mockReturnValue(successfulDeleteMutation());
     const screen = await render(<MyServicesScreen />);
 
     expect(await screen.findByTestId("my-services-list")).toBeTruthy();
@@ -120,7 +122,9 @@ describe("MyServicesScreen", () => {
   });
 
   test("deletes a service after confirmation", async () => {
-    const mutateAsync = jest.fn().mockResolvedValue("svc-1");
+    const mutateAsync = jest
+      .fn<(id: string) => Promise<string>>()
+      .mockResolvedValue("svc-1");
     mockUseServicesQuery.mockReturnValue(queryResult([SERVICE]));
     mockUseDeleteServiceMutation.mockReturnValue(deleteMutation(mutateAsync));
     jest.spyOn(Alert, "alert").mockImplementation((_title, _message, buttons) => {
@@ -135,7 +139,7 @@ describe("MyServicesScreen", () => {
 
   test("shows an authentication notice when deletion returns 401", async () => {
     const mutateAsync = jest
-      .fn()
+      .fn<(id: string) => Promise<string>>()
       .mockRejectedValue(new ApiError("unauthorized", "client", 401));
     mockUseServicesQuery.mockReturnValue(queryResult([SERVICE]));
     mockUseDeleteServiceMutation.mockReturnValue(deleteMutation(mutateAsync));
@@ -161,9 +165,7 @@ describe("MyServicesScreen", () => {
       refetch,
       isFetching: false,
     });
-    mockUseDeleteServiceMutation.mockReturnValue(
-      deleteMutation(jest.fn().mockResolvedValue("svc-1")),
-    );
+    mockUseDeleteServiceMutation.mockReturnValue(successfulDeleteMutation());
 
     const screen = await render(<MyServicesScreen />);
     expect(await screen.findByTestId("my-services-error")).toBeTruthy();
