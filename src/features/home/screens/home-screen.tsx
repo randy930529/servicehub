@@ -61,6 +61,7 @@ export function HomeScreen() {
 
         <Button
           label="Ver Onboarding →"
+          testID="home-onboarding-link"
           variant="outline"
           size="md"
           onPress={() => router.push("/(auth)/onboarding")}

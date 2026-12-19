@@ -5,11 +5,17 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 // deps. (jest.mock is hoisted above the imports; `mock*` consts are read
 // lazily at call time.)
 const mockStorage = new Map<string, string>();
+const mockReadFails = { value: false };
 jest.mock("expo-secure-store", () => ({
   setItemAsync: async (key: string, value: string) => {
     mockStorage.set(key, value);
   },
-  getItemAsync: async (key: string) => mockStorage.get(key) ?? null,
+  getItemAsync: async (key: string) => {
+    if (mockReadFails.value) {
+      throw new Error("Could not decrypt the value for key " + key);
+    }
+    return mockStorage.get(key) ?? null;
+  },
   deleteItemAsync: async (key: string) => {
     mockStorage.delete(key);
   },
@@ -106,5 +112,24 @@ describe("useAuthStore", () => {
     expect(state.token).toBeNull();
     expect(state.refreshToken).toBeNull();
     expect(state.isHydrated).toBe(true);
+  });
+
+  it("hydrate settles on no-session when the keystore read throws", async () => {
+    // SecureStore throws instead of returning null when the key behind the
+    // value is gone: after the app's data is cleared, or when the OS rotates
+    // it. Nobody awaits `hydrate()`, so the rejection goes nowhere — and a
+    // store stuck at `isHydrated: false` leaves the auth gate holding the app
+    // on a blank screen with nothing in the log. Found that way, not in
+    // review.
+    mockReadFails.value = true;
+
+    await expect(useAuthStore.getState().hydrate()).resolves.toBeUndefined();
+
+    const state = useAuthStore.getState();
+    expect(state.token).toBeNull();
+    expect(state.refreshToken).toBeNull();
+    expect(state.isHydrated).toBe(true);
+
+    mockReadFails.value = false;
   });
 });

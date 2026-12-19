@@ -68,8 +68,21 @@ module.exports = {
       device: "emulator",
       app: "android.release",
     },
-    // For a device already running, which is how this is driven locally:
-    // the emulator is usually up and rebooting it costs more than the test.
+    /**
+     * For a device already running, which is how this is driven locally: the
+     * emulator is usually up and rebooting it costs more than the test.
+     *
+     * **Use the release one.** A development build is hostile to Detox: the
+     * dev client opens its own server picker instead of the app, its
+     * floating menu button sits on top of the UI's top-right corner and eats
+     * taps there, and the developer-menu sheet it opens covers everything
+     * until someone dismisses it. All three were hit in practice; none are
+     * the app's fault, and none can be worked around from the test.
+     */
+    "android.attached.release": {
+      device: "attached",
+      app: "android.release",
+    },
     "android.attached.debug": {
       device: "attached",
       app: "android.debug",
