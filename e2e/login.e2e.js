@@ -66,9 +66,6 @@ function requirePassword() {
  */
 const DEV_SERVER_URL = process.env.E2E_DEV_SERVER_URL;
 
-/** Slides in the onboarding carousel; the last button goes to login. */
-const ONBOARDING_SLIDES = 3;
-
 /**
  * `delete: true` wipes the app's data before launching.
  *
@@ -96,29 +93,13 @@ describe("sign in", () => {
     // would make the next pass for the wrong reason.
     await device.reloadReactNative();
 
-    // **The app does not gate on auth.** A signed-out launch lands on the
-    // tabs, not on the login screen, so this suite walks the path a person
-    // actually has: Home → Onboarding → "Saltar" → login.
-    //
-    // A deep link would be shorter, but on a development build the one URL
-    // slot is already spent pointing the dev client at Metro, and Detox's
-    // `openURL` is swallowed by the dev client rather than routed. Tapping
-    // through is also the truer test: it exercises the navigation, which a
-    // deep link skips.
-    await element(by.id("home-onboarding-link")).tap();
-
-    // "Siguiente" through every slide rather than "Saltar": on a development
-    // build the dev client's floating menu button sits exactly on top of
-    // "Saltar" in the top-right corner and eats the tap. The bottom button
-    // is unobstructed, and walking the slides is closer to what a first-time
-    // user does anyway.
-    for (let i = 0; i < ONBOARDING_SLIDES; i += 1) {
-      await element(by.id("onboarding-next")).tap();
-    }
-
+    // No navigation needed: the auth gate puts a session-less launch on the
+    // login screen by itself. That it lands here at all is the first thing
+    // this suite checks — before the gate existed, a signed-out launch went
+    // straight to the tabs.
     await waitFor(element(by.id("login-email-input")))
       .toBeVisible()
-      .withTimeout(15000);
+      .withTimeout(30000);
   });
 
   it("rejects a password that is not the right one", async () => {

@@ -4,7 +4,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { useEffect } from "react";
 
-import { useAuthStore } from "@/features/auth";
+import { useAuthGate, useAuthStore } from "@/features/auth";
 import {
   configureNotificationHandler,
   useNotificationObserver,
@@ -47,6 +47,9 @@ export default function RootLayout() {
   // allowed to import the other.
   usePushRegistration(isHydrated && Boolean(token));
   useNotificationObserver();
+
+  // Nobody reaches a protected route without a session.
+  useAuthGate();
 
   return (
     <QueryClientProvider client={queryClient}>
