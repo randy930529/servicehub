@@ -141,10 +141,44 @@ que dependen todos los demás, cruza todas las capas que las pruebas unitarias
 sustituyen —teclado real, red real, SecureStore, el router— y si se rompe, lo
 demás de la app da igual.
 
-> **Sin ejecutar todavía.** La configuración y el primer caso están escritos y
-> apuntan a `testID`s que existen, pero no se ha corrido un `detox test` de
-> principio a fin: hace falta un build nativo completo. Hasta que alguien lo
-> vea pasar, trátalo como código sin estrenar.
+### Lo que se aprendió al correrlo de verdad
+
+Se ejecutó por fin contra el emulador, y **no pasa**. Las causas, en el orden
+en que aparecieron, son cuatro y ninguna es la misma:
+
+1. **`launchApp` agotaba 120 s.** El APK es un *development build*: abre el
+   selector de servidores del dev client y se queda esperando, así que Detox
+   esperaba a una app que nunca arrancaba. Se arregla pasándole la URL de
+   Metro (`E2E_DEV_SERVER_URL`), que es lo que hace el humano al pulsar
+   "Connect".
+2. **Arrancaba con sesión iniciada**, heredada de las pruebas manuales en ese
+   dispositivo, así que la pantalla de login no aparecía nunca. `delete: true`
+   borra los datos antes de arrancar. Un test que depende del estado que dejó
+   el anterior no es un test.
+3. **La app no tiene puerta de autenticación.** `src/app/_layout.tsx` lee el
+   token solo para registrar el push; no hay ninguna redirección, de modo que
+   sin sesión se aterriza en las tabs. El primer caso daba por hecho un flujo
+   que la app no implementa. Hoy el test navega Home → Onboarding → login,
+   que es el camino que sí existe.
+4. **El dev client se come los taps.** Su botón flotante cae exactamente sobre
+   "Saltar" en la esquina superior derecha, y al recibir el tap abre una hoja
+   que tapa la app entera hasta que alguien la cierra.
+
+Las tres primeras tienen arreglo dentro del test, y están arregladas. **La
+cuarta no**: es el build. Por eso existe ahora `android.attached.release`.
+
+> **El bloqueo que queda.** El build de release no se completa en esta máquina:
+> `react-native-reanimated:buildCMakeRelWithDebInfo` falla con
+> `ninja: error: manifest 'build.ninja' still dirty after 100 tries`. El build
+> de *debug* sí compila, lo que descarta una configuración rota.
+>
+> Se probó a acotar la ABI a `x86_64` (falló igual, descarta la ABI) y a
+> construir desde un junction corto `C:\sh` por si era el límite de 250
+> caracteres de Windows en las rutas de CMake: **no lo era** — Gradle resuelve
+> el enlace a la ruta real y en el log sigue apareciendo la larga. Los avisos
+> de longitud de ruta son solo avisos.
+>
+> En CI el problema no existe: `e2e.yml` construye en Ubuntu.
 
 ---
 

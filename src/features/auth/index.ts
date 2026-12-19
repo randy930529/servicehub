@@ -8,6 +8,9 @@ export { OnboardingScreen } from "./screens/onboarding-screen";
 // State
 export { useAuthStore } from "./stores/auth.store";
 
+// Routing guard (consumed by the app layer)
+export { useAuthGate, PUBLIC_GROUP } from "./hooks/use-auth-gate";
+
 // Domain (types + use-cases)
 export * from "./domain";
 

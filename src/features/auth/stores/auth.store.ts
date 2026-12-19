@@ -68,11 +68,21 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   hydrate: async () => {
-    const [token, refreshToken] = await Promise.all([
-      SecureStore.getItemAsync(ACCESS_TOKEN_KEY),
-      SecureStore.getItemAsync(REFRESH_TOKEN_KEY),
-    ]);
-    set({ token, refreshToken, isHydrated: true });
+    try {
+      const [token, refreshToken] = await Promise.all([
+        SecureStore.getItemAsync(ACCESS_TOKEN_KEY),
+        SecureStore.getItemAsync(REFRESH_TOKEN_KEY),
+      ]);
+      set({ token, refreshToken, isHydrated: true });
+    } catch {
+      // A failed read is "no session", never "we never found out".
+      // SecureStore throws rather than returning null when the keystore entry
+      // is gone —after the app's data is cleared, or when the OS rotates the
+      // key— and the caller does not await this. Without the catch the
+      // rejection vanished, `isHydrated` stayed false forever, and the auth
+      // gate held the app on a blank screen with nothing in the log.
+      set({ token: null, refreshToken: null, isHydrated: true });
+    }
   },
 }));
 
