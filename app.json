@@ -77,7 +77,8 @@
           "enableGooglePay": false
         }
       ],
-      "@config-plugins/detox"
+      "@config-plugins/detox",
+      "./plugins/with-windows-short-cxx-path"
     ],
     "experiments": {
       "typedRoutes": true,
