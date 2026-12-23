@@ -50,6 +50,8 @@ export function OnboardingScreen() {
     <ThemedView style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <Pressable
         style={styles.skipBtn}
+        testID="onboarding-skip"
+        accessibilityRole="button"
         onPress={() => router.replace("/(auth)/login")}
       >
         <ThemedText type="small" themeColor="textSecondary">
@@ -93,6 +95,7 @@ export function OnboardingScreen() {
 
         <Button
           label={isLast ? "Comenzar" : "Siguiente"}
+          testID="onboarding-next"
           variant="primary"
           size="lg"
           fullWidth
