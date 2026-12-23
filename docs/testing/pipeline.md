@@ -167,18 +167,18 @@ en que aparecieron, son cuatro y ninguna es la misma:
 Las tres primeras tienen arreglo dentro del test, y están arregladas. **La
 cuarta no**: es el build. Por eso existe ahora `android.attached.release`.
 
-> **El bloqueo que queda.** El build de release no se completa en esta máquina:
-> `react-native-reanimated:buildCMakeRelWithDebInfo` falla con
-> `ninja: error: manifest 'build.ninja' still dirty after 100 tries`. El build
-> de *debug* sí compila, lo que descarta una configuración rota.
+> **El build de release ya compila** (23-12-2026). Durante un tiempo no lo
+> hacía: `react-native-reanimated:buildCMakeRelWithDebInfo` fallaba con
+> `ninja: error: manifest 'build.ninja' still dirty after 100 tries`, y el de
+> debug sí compilaba. Era el límite de 260 caracteres por ruta de Windows, con
+> `RelWithDebInfo` gastando 9 caracteres más que `Debug`. Está arreglado en
+> `plugins/with-windows-short-cxx-path.js`; el porqué, y las tres causas que
+> parecían plausibles y no lo eran, en `docs/build/windows-cxx-path.md`.
 >
-> Se probó a acotar la ABI a `x86_64` (falló igual, descarta la ABI) y a
-> construir desde un junction corto `C:\sh` por si era el límite de 250
-> caracteres de Windows en las rutas de CMake: **no lo era** — Gradle resuelve
-> el enlace a la ruta real y en el log sigue apareciendo la larga. Los avisos
-> de longitud de ruta son solo avisos.
->
-> En CI el problema no existe: `e2e.yml` construye en Ubuntu.
+> Nota para quien lea una versión anterior de este documento: decía que la
+> longitud de ruta estaba descartada porque un junction corto no cambiaba
+> nada. Esa prueba era inválida —Gradle resuelve el junction a la ruta real—
+> y era la causa desde el principio.
 
 ---
 
