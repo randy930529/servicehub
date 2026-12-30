@@ -80,7 +80,7 @@ jobs:
       - name: Build the app and the instrumentation APK
         run: |
           cd android
-          ./gradlew assembleDebug assembleAndroidTest -DtestBuildType=debug
+          ./gradlew assembleDebug assembleAndroidTest -DtestBuildType=debug --stacktrace --info
 
       - name: Run Detox
         uses: reactivecircus/android-emulator-runner@v2
